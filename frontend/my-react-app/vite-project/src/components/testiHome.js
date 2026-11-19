@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 const en = {
   nav: {
-    security: 'Security', technology: 'Technology', openSource: 'Open Source', documents: 'Documents', ecosystem: 'Ecosystem', about: 'About', faq: 'FAQ',
+    security: 'Security', technology: 'Technology', openSource: 'Source code', documents: 'Documents', ecosystem: 'Ecosystem', about: 'About', faq: 'FAQ',
     privacy: 'Privacy', terms: 'Terms', login: 'Log in', getStarted: 'Get started', home: 'Home',
     menuOpen: 'Open menu', menuClose: 'Close menu', language: 'Language', skip: 'Skip to content',
   },
@@ -57,7 +57,7 @@ const en = {
     slot: "Your message will land here, encrypted.",
   },
   code: {
-    eyebrow: 'Open source', title: 'Real code, not promises.', sub: 'Our code is public. Hover over a line to read what it does.',
+    eyebrow: 'Source code', title: 'Real code, not promises.', sub: 'Our code is public. Hover over a line to read what it does.',
     tabs: { MESSAGING: 'Messages', IDENTITY: 'Identity', DEVICES: 'Devices', SECURITY: 'Backup' },
     lines: {
       MESSAGING: [
@@ -124,7 +124,7 @@ const en = {
 
 const it = {
   nav: {
-    security: 'Sicurezza', technology: 'Tecnologia', openSource: 'Open Source', documents: 'Documenti', ecosystem: 'Ecosistema', about: 'Chi siamo', faq: 'FAQ',
+    security: 'Sicurezza', technology: 'Tecnologia', openSource: 'Codice sorgente', documents: 'Documenti', ecosystem: 'Ecosistema', about: 'Chi siamo', faq: 'FAQ',
     privacy: 'Privacy', terms: 'Termini', login: 'Accedi', getStarted: 'Inizia', home: 'Home',
     menuOpen: 'Apri il menu', menuClose: 'Chiudi il menu', language: 'Lingua', skip: 'Vai al contenuto',
   },
@@ -173,7 +173,7 @@ const it = {
     slot: "Il tuo messaggio arriverà qui, cifrato.",
   },
   code: {
-    eyebrow: 'Open source', title: 'Codice vero, non promesse.', sub: 'Il nostro codice è pubblico. Passa il mouse su una riga per leggere cosa fa.',
+    eyebrow: 'Codice sorgente', title: 'Codice vero, non promesse.', sub: 'Il nostro codice è pubblico. Passa il mouse su una riga per leggere cosa fa.',
     tabs: { MESSAGING: 'Messaggi', IDENTITY: 'Identità', DEVICES: 'Dispositivi', SECURITY: 'Backup' },
     lines: {
       MESSAGING: [
@@ -240,7 +240,7 @@ const it = {
 
 const fr = {
   nav: {
-    security: 'Sécurité', technology: 'Technologie', openSource: 'Open Source', documents: 'Documents', ecosystem: 'Écosystème', about: 'À propos', faq: 'FAQ',
+    security: 'Sécurité', technology: 'Technologie', openSource: 'Code source', documents: 'Documents', ecosystem: 'Écosystème', about: 'À propos', faq: 'FAQ',
     privacy: 'Confidentialité', terms: 'Conditions', login: 'Se connecter', getStarted: 'Commencer', home: 'Accueil',
     menuOpen: 'Ouvrir le menu', menuClose: 'Fermer le menu', language: 'Langue', skip: 'Aller au contenu',
   },
@@ -289,7 +289,7 @@ const fr = {
     slot: "Votre message arrivera ici, chiffré.",
   },
   code: {
-    eyebrow: 'Open source', title: 'Du vrai code, pas des promesses.', sub: 'Notre code est public. Survolez une ligne pour lire ce qu’elle fait.',
+    eyebrow: 'Code source', title: 'Du vrai code, pas des promesses.', sub: 'Notre code est public. Survolez une ligne pour lire ce qu’elle fait.',
     tabs: { MESSAGING: 'Messages', IDENTITY: 'Identité', DEVICES: 'Appareils', SECURITY: 'Sauvegarde' },
     lines: {
       MESSAGING: [
@@ -356,7 +356,7 @@ const fr = {
 
 const es = {
   nav: {
-    security: 'Seguridad', technology: 'Tecnología', openSource: 'Open Source', documents: 'Documentos', ecosystem: 'Ecosistema', about: 'Quiénes somos', faq: 'FAQ',
+    security: 'Seguridad', technology: 'Tecnología', openSource: 'Código fuente', documents: 'Documentos', ecosystem: 'Ecosistema', about: 'Quiénes somos', faq: 'FAQ',
     privacy: 'Privacidad', terms: 'Términos', login: 'Iniciar sesión', getStarted: 'Empezar', home: 'Inicio',
     menuOpen: 'Abrir menú', menuClose: 'Cerrar menú', language: 'Idioma', skip: 'Ir al contenido',
   },
@@ -405,7 +405,7 @@ const es = {
     slot: "Tu mensaje llegará aquí, cifrado.",
   },
   code: {
-    eyebrow: 'Open source', title: 'Código real, no promesas.', sub: 'Nuestro código es público. Pasa el ratón por una línea para leer qué hace.',
+    eyebrow: 'Código fuente', title: 'Código real, no promesas.', sub: 'Nuestro código es público. Pasa el ratón por una línea para leer qué hace.',
     tabs: { MESSAGING: 'Mensajes', IDENTITY: 'Identidad', DEVICES: 'Dispositivos', SECURITY: 'Copia de seguridad' },
     lines: {
       MESSAGING: [
@@ -472,7 +472,7 @@ const es = {
 
 const de = {
   nav: {
-    security: 'Sicherheit', technology: 'Technologie', openSource: 'Open Source', documents: 'Dokumente', ecosystem: 'Ökosystem', about: 'Über uns', faq: 'FAQ',
+    security: 'Sicherheit', technology: 'Technologie', openSource: 'Quellcode', documents: 'Dokumente', ecosystem: 'Ökosystem', about: 'Über uns', faq: 'FAQ',
     privacy: 'Datenschutz', terms: 'AGB', login: 'Anmelden', getStarted: 'Loslegen', home: 'Start',
     menuOpen: 'Menü öffnen', menuClose: 'Menü schließen', language: 'Sprache', skip: 'Zum Inhalt springen',
   },
@@ -521,7 +521,7 @@ const de = {
     slot: "Deine Nachricht landet hier, verschlüsselt.",
   },
   code: {
-    eyebrow: 'Open Source', title: 'Echter Code, keine Versprechen.', sub: 'Unser Code ist öffentlich. Fahre über eine Zeile, um zu lesen, was sie tut.',
+    eyebrow: 'Quellcode', title: 'Echter Code, keine Versprechen.', sub: 'Unser Code ist öffentlich. Fahre über eine Zeile, um zu lesen, was sie tut.',
     tabs: { MESSAGING: 'Nachrichten', IDENTITY: 'Identität', DEVICES: 'Geräte', SECURITY: 'Backup' },
     lines: {
       MESSAGING: [

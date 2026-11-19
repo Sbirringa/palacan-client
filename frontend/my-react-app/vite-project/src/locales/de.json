@@ -186,6 +186,11 @@
     "backup_only_numbers_error": "Darf nicht nur aus Ziffern bestehen.",
     "backup_repeated_char_error": "Darf kein einzelnes wiederholtes Zeichen sein.",
     "backup_mismatch_error": "Die beiden Passphrasen stimmen nicht überein.",
+    "backup_rule_not_only_numbers": "Nicht nur Ziffern",
+    "backup_rule_not_repeated": "Kein einzelnes wiederholtes Zeichen",
+    "backup_rule_match": "Die beiden Passphrasen stimmen überein",
+    "backup_rule_tip": "Tipp: Wähle einen Satz aus 4–5 Wörtern, den du dir leicht merken kannst, der aber schwer zu erraten ist. Am wichtigsten ist die Länge: Großbuchstaben, Zahlen und Symbole sind optional.",
+    "group_rename_only_creator": "Nur wer die Gruppe erstellt hat, kann sie umbenennen.",
     "backup_waiting": "Bitte warten...",
     "backup_save_button": "Speichern",
     "backup_recover_button": "Wiederherstellen",
@@ -284,7 +289,14 @@
       "leave": "Unterhaltung verlassen",
       "report": "Melden",
       "block": "Blockieren",
-      "unblock": "Blockierung aufheben"
+      "unblock": "Blockierung aufheben",
+      "verify_identity": "Identität überprüfen",
+      "delete_conversation": "Unterhaltung löschen",
+      "delete_conversation_confirm": "Diese Unterhaltung löschen? Sie bleibt nur für die andere Person sichtbar.",
+      "leave_confirm": "Möchtest du diese Gruppe wirklich verlassen?",
+      "panel_title": "Unterhaltungsoptionen",
+      "contact_removed": "Kontakt entfernt",
+      "remove_contact_error": "Fehler beim Entfernen des Kontakts"
     },
     "info_panel": {
       "title": "Unterhaltungsinfo",
@@ -359,7 +371,8 @@
       "delete_for_all": "Für alle",
       "cancel": "Abbrechen",
       "delete_aria": "Nachricht löschen",
-      "delete_button": "Löschen"
+      "delete_button": "Löschen",
+      "retry": "Erneut versuchen"
     },
     "list_item": {
       "default_room_name": "Unterhaltung",
@@ -406,6 +419,7 @@
       "subtitle_with_room": "Lade jemanden ein zu",
       "subtitle_generic": "Lade jemanden zu dieser Unterhaltung ein",
       "search_placeholder": "Benutzername suchen…",
+      "exact_name_hint": "Gib den genauen Benutzernamen eines deiner Kontakte ein: Die Suche schlägt keine ähnlichen Namen vor.",
       "min_chars_hint": "Gib mindestens 2 Zeichen ein, um zu suchen.",
       "searching": "Suche läuft…",
       "no_users_found": "Keine Benutzer gefunden.",
@@ -453,6 +467,7 @@
       "accept_button": "Annehmen",
       "reject_button": "Ablehnen",
       "search_placeholder": "Nach Benutzername suchen...",
+      "exact_name_hint": "Gib den genauen Benutzernamen ein: Die Suche schlägt keine ähnlichen Namen vor.",
       "find_people_label": "Personen finden",
       "no_users_found": "Keine Benutzer gefunden.",
       "sent_status": "Gesendet",
@@ -554,7 +569,10 @@
       "identity_changed_unlock": "Verstanden, entsperren",
       "identity_changed_blocked": "Senden gesperrt: prüfe die Sicherheitsnummer und bestätige im roten Banner.",
       "identity_changed_blocked_call": "Anruf gesperrt: prüfe die Sicherheitsnummer und bestätige im roten Banner.",
-      "unsigned_devices": "{{count}} Geräte von {{peer}} sind nicht mit dem Hauptschlüssel signiert: Sie erhalten deine Nachrichten erst, wenn {{peer}} sie bestätigt."
+      "unsigned_devices": "{{count}} Geräte von {{peer}} sind nicht mit dem Hauptschlüssel signiert: Sie erhalten deine Nachrichten erst, wenn {{peer}} sie bestätigt.",
+      "contacts_list_aria": "Meine Kontakte",
+      "all_lists": "Alle",
+      "emoji_search": "Emoji suchen…"
     },
     "wrapper": {
       "not_authenticated": "Nicht authentifiziert",
@@ -596,6 +614,35 @@
       "loading": "Wird geladen...",
       "unblock_success": "Blockierung aufgehoben",
       "unblock_error": "Fehler beim Aufheben der Blockierung"
+    },
+    "contacts_list": {
+      "title": "Meine Kontakte",
+      "empty": "Noch keine Kontakte",
+      "remove": "Entfernen",
+      "removed": "Kontakt entfernt",
+      "remove_error": "Fehler beim Entfernen des Kontakts"
+    },
+    "call_screen": {
+      "close": "Schließen",
+      "no_calls": "Noch keine Anrufe",
+      "incoming_video": "Eingehender Videoanruf…",
+      "incoming_voice": "Eingehender Anruf…",
+      "answer": "Annehmen",
+      "calling": "Anruf wird aufgebaut…",
+      "in_call": "Im Gespräch",
+      "end_call": "Anruf beenden",
+      "voice_call_aria": "Anrufen",
+      "video_call_aria": "Videoanruf"
+    },
+    "recovery_code_panel": {
+      "error": "Fehler beim Erzeugen des Codes",
+      "copied": "Kopiert",
+      "copy": "Code kopieren"
+    },
+    "task_errors": {
+      "create": "Fehler beim Erstellen der Aufgabe",
+      "status": "Fehler beim Aktualisieren des Status",
+      "delete": "Fehler beim Löschen der Aufgabe"
     }
   },
   "admin": {

@@ -16,7 +16,8 @@ A good report includes:
 - the steps to reproduce it, or a proof of concept;
 - whether you think it is already being exploited.
 
-You can write in English or Italian.
+You can write in English or Italian. The same contact is published on the website in
+`/.well-known/security.txt` ([RFC 9116](https://www.rfc-editor.org/rfc/rfc9116)).
 
 ## What happens next
 
@@ -36,7 +37,8 @@ In scope:
   (`crypto/palacan-crypto`), the release signature and the reproducible build (`frontend/my-react-app/vite-project/sicurezza`,
   `frontend/my-react-app/vite-project/scripts`), the **Palacan Verifica** browser extension
   (`frontend/my-react-app/vite-project/estensione`);
-- the protocol described in [`docs/PROTOCOL.md`](docs/PROTOCOL.md);
+- the protocol described in [`docs/PROTOCOL.md`](docs/PROTOCOL.md), and any guarantee stated in
+  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) or [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) that does not hold;
 - the public website, when the problem lets someone read or alter messages, keys or other users' data, or run code
   in the page.
 
@@ -45,8 +47,9 @@ Out of scope:
 - denial of service, volumetric attacks and rate-limit tests against the production servers;
 - social engineering, phishing and physical attacks;
 - problems that need a device that is already fully compromised (malware with access to the unlocked browser);
-- the limits already described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and in
-  [`formale/README.md`](formale/README.md), unless you show they are worse than described.
+- the limits already described in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md), in
+  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and in [`formale/README.md`](formale/README.md), unless you show
+  they are worse than described.
 
 ## Rules for testing
 

@@ -8,7 +8,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import Olm from '../src/crypto/olm.js';
 import { _usaArchivio, cifraConDispositivo } from '../src/utils/chiaveDispositivo';
-import { assicuraChiaviPq, testoFirmaPq, prechiaviDaDatare, CHIAVE_ARCHIVIO_PQ, LOTTO, MAX_SERVER } from '../src/utils/chiaviPq';
+import { assicuraChiaviPq, testoFirmaPq, prechiaviDaDatare, settimanaDi, CHIAVE_ARCHIVIO_PQ, LOTTO, MAX_SERVER } from '../src/utils/chiaviPq';  // [palacan-m5b] settimanaDi
 import { chiudiPerDispositivo, testoFirmatoDellaVoce, _prechiaviSoloTest, ETA_MAX_PRECHIAVE_MS, TIPO_BUSTA } from '../src/utils/bustePq';
 
 const GIORNO = 24 * 3600 * 1000;
@@ -80,7 +80,7 @@ describe('CL2h - data firmata delle chiavi ML-KEM', () => {
     const s = serverFinto();
     await assicuraChiaviPq({ io: 'bob', token: 't', dispositivo: 'D1', firma, api: s.api, ora: () => T });
     for (const [k, tipo] of [...s.una.slice(0, 3).map((x) => [x, 'una']), [s.riserva, 'riserva']]) {
-      expect(k.creata).toBe(T);
+      expect(k.creata).toBe(settimanaDi(T));  // [palacan-m5b] solo la settimana
       expect(regge(testoFirmaPq('bob', 'D1', k.key_id, tipo, k.chiave, k.creata), k.firma)).toBe(true);
       expect(regge(testoFirmaPq('bob', 'D1', k.key_id, tipo, k.chiave, k.creata + 1), k.firma)).toBe(false);  // data cambiata
       expect(regge(testoFirmaPq('bob', 'D1', k.key_id, tipo, k.chiave), k.firma)).toBe(false);  // testo v1, senza data
@@ -100,10 +100,11 @@ describe('CL2h - data firmata delle chiavi ML-KEM', () => {
     const s = serverFinto();
     await assicuraChiaviPq({ io: 'bob', token: 't', dispositivo: 'D1', firma, api: s.api, ora: () => T });
     const voce = { ...s.una[0], tipo: 'una' };
+    const c = voce.creata;  // [palacan-m5b] l'eta' si conta dalla settimana firmata
     expect(JSON.parse(chiudi(voce, T + GIORNO)).type).toBe(TIPO_BUSTA);
-    expect(JSON.parse(chiudi(voce, T + ETA_MAX_PRECHIAVE_MS - GIORNO)).type).toBe(TIPO_BUSTA);
-    expect(() => chiudi(voce, T + ETA_MAX_PRECHIAVE_MS + GIORNO)).toThrow(/troppo vecchia/);
-    expect(() => chiudi(voce, T - 2 * GIORNO)).toThrow(/nel futuro/);
+    expect(JSON.parse(chiudi(voce, c + ETA_MAX_PRECHIAVE_MS - GIORNO)).type).toBe(TIPO_BUSTA);
+    expect(() => chiudi(voce, c + ETA_MAX_PRECHIAVE_MS + GIORNO)).toThrow(/troppo vecchia/);
+    expect(() => chiudi(voce, c - 2 * GIORNO)).toThrow(/nel futuro/);
     expect(() => chiudi({ ...voce, creata: 'ieri' }, T)).toThrow(/data non valida/);
   });
 
@@ -111,7 +112,7 @@ describe('CL2h - data firmata delle chiavi ML-KEM', () => {
     const s = serverFinto();
     await assicuraChiaviPq({ io: 'bob', token: 't', dispositivo: 'D1', firma, api: s.api, ora: () => T });
     const { creata, ...senzaData } = { ...s.una[0], tipo: 'una' };
-    expect(creata).toBe(T);
+    expect(creata).toBe(settimanaDi(T));  // [palacan-m5b]
     _prechiaviSoloTest({ fineV1: T + 10 * GIORNO });
     expect(JSON.parse(chiudi(senzaData, T)).type).toBe(TIPO_BUSTA);
     expect(() => chiudi(senzaData, T + 11 * GIORNO)).toThrow(/senza data/);
@@ -129,8 +130,8 @@ describe('CL2h - data firmata delle chiavi ML-KEM', () => {
     s.riserva = { key_id: 'r0', chiave: 'x', firma: 'y' };
     await assicuraChiaviPq({ io: 'bob', token: 't', dispositivo: 'D1', firma, api: s.api, ora: () => T });
     expect(s.caricamenti).toEqual([{ quante: LOTTO, sostituisci: true, riserva: true }]);
-    expect(s.una.every((k) => k.creata === T)).toBe(true);
-    expect(s.riserva.creata).toBe(T);
+    expect(s.una.every((k) => k.creata === settimanaDi(T))).toBe(true);  // [palacan-m5b]
+    expect(s.riserva.creata).toBe(settimanaDi(T));
     await assicuraChiaviPq({ io: 'bob', token: 't', dispositivo: 'D1', firma, api: s.api, ora: () => T + GIORNO });
     expect(s.caricamenti).toHaveLength(1);
   });
@@ -139,6 +140,7 @@ describe('CL2h - data firmata delle chiavi ML-KEM', () => {
     expect(prechiaviDaDatare({ una: {}, riservaAttuale: null })).toBe(false);
     expect(prechiaviDaDatare({ una: { a: {} }, riservaAttuale: null })).toBe(true);
     expect(prechiaviDaDatare({ una: {}, riservaAttuale: 'r' })).toBe(true);
-    expect(prechiaviDaDatare({ una: { a: {} }, riservaAttuale: 'r', datate: true })).toBe(false);
+    expect(prechiaviDaDatare({ una: { a: {} }, riservaAttuale: 'r', datate: true })).toBe(true);  // [palacan-m5b] ora esatta: si ripubblica
+    expect(prechiaviDaDatare({ una: { a: {} }, riservaAttuale: 'r', datate: true, settimanali: true })).toBe(false);
   });
 });

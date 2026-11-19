@@ -46,13 +46,14 @@ function senzaPqConsentito() {
 }
 const testo = (v) => (v == null ? '' : String(v).trim());
 
-// [palacan-cl2h] Data delle chiavi ML-KEM. Ogni chiave porta il momento di creazione, firmato dal dispositivo (testo v2):
-// chi scrive rifiuta le chiavi piu' vecchie di 21 giorni (tre rinnovi, CL2c) e quelle datate nel futuro. Cosi' un server
+// [palacan-cl2h] Data delle chiavi ML-KEM. Ogni chiave porta la data di creazione, firmata dal dispositivo (testo v2):
+// [palacan-m5b] solo la settimana (multiplo di 7 giorni), quindi chi scrive rifiuta le chiavi la cui settimana e' di piu'
+// di 28 giorni fa (tre rinnovi, CL2c, piu' la settimana) e quelle datate nel futuro. Cosi' un server
 // complice di chi ha rubato lo stato non puo' riproporre per sempre una chiave vecchia rubata (modello formale 6).
 // Le chiavi senza data (formato v1, di prima) si accettano fino al 10 dicembre 2026, poi mai piu': alla prima apertura
 // ogni dispositivo le ripubblica con la data. Un dispositivo spento piu' a lungo riceve le chiavi di stanza quando si
 // riapre (le chiede ai membri, N5). Nei test vecchi (dentro vitest) i controlli sulla data restano spenti.
-export const ETA_MAX_PRECHIAVE_MS = 21 * 24 * 3600 * 1000;
+export const ETA_MAX_PRECHIAVE_MS = 28 * 24 * 3600 * 1000;  // [palacan-m5b] 21 giorni + la settimana
 export const ANTICIPO_MAX_PRECHIAVE_MS = 24 * 3600 * 1000;
 export const FINE_PRECHIAVI_V1_MS = Date.UTC(2026, 11, 10);
 let fineV1 = SOLO_TEST ? Infinity : FINE_PRECHIAVI_V1_MS;

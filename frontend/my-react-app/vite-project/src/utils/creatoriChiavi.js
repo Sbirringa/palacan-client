@@ -59,12 +59,13 @@ export function valutaChiave(chiaveNota, chiaveUsata) {
 }
 
 // Registra chi ha creato la chiave di stanza sessionId (e in quale stanza). Il primo valore vince.
-export function registraCreatore(username, sessionId, { utente, chiave = null, verifica = 'sconosciuta', stanza = null } = {}) {
+export function registraCreatore(username, sessionId, { utente, chiave = null, verifica = 'sconosciuta', stanza = null, versione = null } = {}) {
   if (!username || !sessionId || !utente) return false;
   const mappa = leggiTutti(username);
   if (mappa[sessionId]) return false;
   const voce = { utente: String(utente).trim(), chiave, verifica, registrato: Date.now() };
   if (stanza) voce.stanza = String(stanza).trim();
+  if (typeof versione === 'number' && Number.isFinite(versione)) voce.versione = versione;  // [palacan-m3b] versione dei membri quando la chiave e' nata
   scriviTutti(username, { ...mappa, [sessionId]: voce });
   return true;
 }

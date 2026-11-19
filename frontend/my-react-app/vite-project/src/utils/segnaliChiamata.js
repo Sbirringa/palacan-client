@@ -24,6 +24,7 @@
 
 import { leggiCreatore } from './creatoriChiavi';
 import { verificaAttestato } from './firmaAutore';
+import { bloccatoAdesso } from './bloccati';  // [palacan-m6e]
 
 export const VERSIONE_SEGNALE = 'palacan-chiamata-v1';
 export const TIPO_CONTENUTO = 'segnale_chiamata';
@@ -93,9 +94,11 @@ export function apriSegnale({ olm, evento, sessioni, io, ora = Date.now(), norma
   }
   const sid = testo(busta.session_id);
   const stanza = testo(normalizza(evento.room_id));
-  const chiama = nome(evento.from_username);
-  if (!stanza || !chiama) return scartato('evento_incompleto');
-  if (chiama === nome(io)) return scartato('da_noi');
+  // [palacan-m6c] segnale "anonimo" (chat privata, senza token): il server non dice chi chiama; si legge dentro, sotto
+  const anonimo = evento?.anonimo === true && !testo(evento?.from_username);
+  const chiamaFuori = nome(evento.from_username);
+  if (!stanza || (!chiamaFuori && !anonimo)) return scartato('evento_incompleto');
+  if (chiamaFuori && chiamaFuori === nome(io)) return scartato('da_noi');
 
   const sessione = sessioni ? sessioni[sid] : null;
   if (!sessione) return { stato: 'manca_chiave' };
@@ -116,7 +119,11 @@ export function apriSegnale({ olm, evento, sessioni, io, ora = Date.now(), norma
   if (!s || typeof s !== 'object' || s.v !== 1) return scartato('contenuto_non_valido');
   if (s.segnale !== tipo) return scartato('tipo_diverso');
   if (testo(normalizza(s.stanza)) !== stanza) return scartato('altra_chat');
-  if (nome(s.da) !== chiama) return scartato('mittente_diverso');
+  // [palacan-m6c] anonimo: chi chiama e' quello scritto dentro (vale solo se la chiave e' sua, controllo qui sotto)
+  const chiama = anonimo ? nome(s.da) : chiamaFuori;
+  if (anonimo && !chiama) return scartato('evento_incompleto');
+  if (anonimo && chiama === nome(io)) return scartato('da_noi');
+  if (!anonimo && nome(s.da) !== chiama) return scartato('mittente_diverso');
 
   // Chi ha creato la chiave: deve essere il contatto che chiama (mai noi).
   const attestato = verificaAttestato(io, sid, c.attestato);
@@ -132,6 +139,8 @@ export function apriSegnale({ olm, evento, sessioni, io, ora = Date.now(), norma
     return scartato('autore_sconosciuto');
   }
 
+  // [palacan-m6e] chi abbiamo bloccato non ci chiama: il server non lo sa (blocchi sul dispositivo, chiamate anonime)
+  if (bloccatoAdesso(chiama)) return scartato('bloccato');
   const quando = Number(s.quando);
   if (!Number.isFinite(quando) || Math.abs(ora - quando) > VALIDITA_MS) return scartato('scaduto');
   const indice = decifrato?.messageIndex ?? decifrato?.message_index;
@@ -139,6 +148,11 @@ export function apriSegnale({ olm, evento, sessioni, io, ora = Date.now(), norma
   if (visti.has(chiave)) return scartato('ripetuto');
   ricorda(chiave, ora);
 
+  // [palacan-m6c] anonimo e verificato: l'evento porta chi chiama, per mostrarlo e per rispondere (per nome, senza id)
+  if (anonimo) {
+    evento.from_username = testo(s.da);
+    evento.from_user_id = `nome:${testo(s.da)}`;
+  }
   return { stato: 'ok', dati: s.dati ?? null };
 }
 

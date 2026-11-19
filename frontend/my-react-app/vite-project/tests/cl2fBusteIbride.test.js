@@ -27,10 +27,13 @@ function archivioInMemoria() {
   return (u) => ({ leggi: async (k) => dati.get(`${u}:${k}`), scrivi: async (k, v) => { dati.set(`${u}:${k}`, v); } });
 }
 const daB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+// [palacan-test-olm] contrassegno del corpo Olm con un carattere che il base64 non usa mai: con 'OLM' da solo la
+// prova falliva ogni tanto, quando il testo cifrato casuale conteneva per caso le tre lettere O, L, M.
+const CORPO_OLM = 'CORPO!OLM';
 const PARAMETRI = {
   eventType: 'm.room_key', targetUsername: 'bob', roomId: 'stanza-segreta',
   clientMsgId: 'roomkey-stanza-segreta-sess-bob', algorithm: 'm.olm.v1.curve25519-aes-sha2', senderKey: 'CHIAVE_ALICE',
-  content: { algorithm: 'm.olm.v1.curve25519-aes-sha2', sender_key: 'CHIAVE_ALICE', ciphertext: { CHIAVE_BOB: { type: 0, body: 'OLM' } } },
+  content: { algorithm: 'm.olm.v1.curve25519-aes-sha2', sender_key: 'CHIAVE_ALICE', ciphertext: { CHIAVE_BOB: { type: 0, body: CORPO_OLM } } },
 };
 
 beforeAll(async () => {
@@ -111,11 +114,11 @@ describe('CL2f - buste sigillate ibride X25519 + ML-KEM-768', () => {
     expect(ws.sendToDevice).not.toHaveBeenCalled();
     const inviato = ws.sendMessage.mock.calls[0][0];
     expect(inviato.content.busta.startsWith(PREFISSO_V2)).toBe(true);
-    for (const segreto of ['alice', 'stanza-segreta', 'CHIAVE_ALICE', 'OLM']) expect(JSON.stringify(inviato)).not.toContain(segreto);
+    for (const segreto of ['alice', 'stanza-segreta', 'CHIAVE_ALICE', CORPO_OLM]) expect(JSON.stringify(inviato)).not.toContain(segreto);
     apiService.queryMatrixKeys.mockResolvedValue({ device_keys: { alice: { curve25519: 'CHIAVE_ALICE' } } });
     const evento = await apriBustaRicevuta('bob', 't', { id: 'e1', type: 'to_device', event_type: 'm.sealed', content: inviato.content });
     expect(evento.sender).toBe('alice');
-    expect(evento.content.ciphertext.CHIAVE_BOB.body).toBe('OLM');
+    expect(evento.content.ciphertext.CHIAVE_BOB.body).toBe(CORPO_OLM);
   });
 
   it('destinatario senza ML-KEM: la chiave di stanza parte comunque sigillata (v1)', async () => {

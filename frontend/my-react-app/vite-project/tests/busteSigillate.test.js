@@ -20,10 +20,13 @@ beforeAll(() => {
   if (!globalThis.crypto || !globalThis.crypto.subtle) Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
 });
 
+// [palacan-test-olm] contrassegno del corpo Olm con un carattere che il base64 non usa mai: con 'OLM' da solo la
+// prova falliva ogni tanto, quando il testo cifrato casuale conteneva per caso le tre lettere O, L, M.
+const CORPO_OLM = 'CORPO!OLM';
 const PARAMETRI = {
   eventType: 'm.room_key', targetUsername: 'bob', roomId: 'stanza-segreta',
   clientMsgId: 'roomkey-stanza-segreta-sess-bob-legacy', algorithm: 'm.olm.v1.curve25519-aes-sha2', senderKey: 'CHIAVE_ALICE',
-  content: { algorithm: 'm.olm.v1.curve25519-aes-sha2', sender_key: 'CHIAVE_ALICE', ciphertext: { CHIAVE_BOB: { type: 0, body: 'OLM' } } },
+  content: { algorithm: 'm.olm.v1.curve25519-aes-sha2', sender_key: 'CHIAVE_ALICE', ciphertext: { CHIAVE_BOB: { type: 0, body: CORPO_OLM } } },
 };
 
 describe('chiavi di stanza in busta sigillata (metadati A2.2-A2.4)', () => {
@@ -50,7 +53,7 @@ describe('chiavi di stanza in busta sigillata (metadati A2.2-A2.4)', () => {
     expect(inviato.event_type).toBe('m.sealed');
     expect(inviato.target_username).toBe('bob');
     const visibile = JSON.stringify(inviato);
-    for (const segreto of ['alice', 'stanza-segreta', 'roomkey', 'CHIAVE_ALICE', 'OLM']) expect(visibile).not.toContain(segreto);
+    for (const segreto of ['alice', 'stanza-segreta', 'roomkey', 'CHIAVE_ALICE', CORPO_OLM]) expect(visibile).not.toContain(segreto);
   });
 
   it('senza busta del destinatario, o verso i propri dispositivi: il modo di oggi', async () => {
@@ -71,7 +74,7 @@ describe('chiavi di stanza in busta sigillata (metadati A2.2-A2.4)', () => {
     expect(evento.sender).toBe('alice');
     expect(evento.event_type).toBe('m.room_key');
     expect(evento.sender_key).toBe('CHIAVE_ALICE');
-    expect(evento.content.ciphertext.CHIAVE_BOB.body).toBe('OLM');
+    expect(evento.content.ciphertext.CHIAVE_BOB.body).toBe(CORPO_OLM);
     expect(evento.id).toBe('ev-1');
     expect(evento._sigillata).toBe(true);
   });

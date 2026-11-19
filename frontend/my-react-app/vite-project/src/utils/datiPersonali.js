@@ -10,7 +10,7 @@
 
 import { salvaDato, leggiDato } from './cronologiaLocale';
 
-export const VOCI_DATI_PERSONALI = ['nomi_stanze', 'segreti_stanze', 'specchio_contatti', 'specchio_bloccati', 'specchio_periodi_blocco', 'specchio_liste', 'recapito_mia', 'recapito_contatti'];  // [palacan-metadati-a4.3b] anche rubrica, blocchi e liste  // [palacan-metadati-a4.4c]
+export const VOCI_DATI_PERSONALI = ['elenco_stanze', 'inviti_privati', 'nomi_stanze', 'segreti_stanze', 'specchio_contatti', 'specchio_bloccati', 'specchio_periodi_blocco', 'specchio_liste', 'recapito_mia', 'recapito_contatti', 'rubrica_contatti', 'richieste_contatto', 'blocchi_dispositivo', 'liste_personali'];  // [palacan-m6e] blocchi sul dispositivo   // [palacan-m6d2] richieste di contatto  // [palacan-m6d1] rubrica sul dispositivo  // [palacan-metadati-a4.3b] anche rubrica, blocchi e liste  // [palacan-metadati-a4.4c]
 
 export async function esportaDatiPersonali(username) {
   const uscita = { v: 1 };

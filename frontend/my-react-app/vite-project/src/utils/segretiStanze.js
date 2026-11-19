@@ -12,6 +12,9 @@
 // (quello accettato dal server). Se due membri generano un segreto insieme vince il primo; l'altro lo scarta.
 
 import { salvaDato, leggiDato } from './cronologiaLocale';
+import * as apiService from '../apiService';  // [palacan-m6a4] cambio del verificatore
+
+const candidati = new Map(); // [palacan-m6a4] stanza -> segreto arrivato mentre ne vale ancora un altro
 
 const ETICHETTA = new TextEncoder().encode('palacan-accesso-v1');
 const segreti = new Map(); // stanza -> { segreto (base64), confermato }
@@ -78,7 +81,38 @@ async function controlla(id) {
   } else {
     segreti.delete(id);
     salva();
+    // [palacan-m6a4] il segreto e' cambiato (uscita o rimozione): vale quello nuovo, se e' gia' arrivato
+    const candidato = candidati.get(id);
+    if (candidato) {
+      candidati.delete(id);
+      segreti.set(id, { segreto: candidato, confermato: false });
+      await controlla(id);
+    }
   }
+}
+
+// [palacan-m6a5d1] Segreto non ancora confermato (invito in busta, segreto nuovo dopo un'uscita) per una chat di cui non
+// si conosce il verificatore attuale: il server risponde alla scheda solo con il gettone del verificatore attuale, e la
+// scheda lo riporta. Coincide con quello del segreto: si conferma (con controlla, come dall'elenco). Mai un'eccezione.
+async function provaConScheda(id, segreto) {
+  try {
+    if (typeof apiService.getSchedaStanza !== 'function') return false;
+    const scheda = await apiService.getSchedaStanza(id, await gettoneDa(segreto));
+    const verificatore = scheda && typeof scheda === 'object' ? scheda.verificatore_accesso ?? null : null;
+    if (!verificatore || verificatore !== (await verificatoreDa(segreto))) return false;
+    stanze.set(id, { ...(stanze.get(id) || {}), privata: true, verificatore });
+    await controlla(id);
+    return segretoConfermato(id) === segreto;
+  } catch (_) {
+    return false;
+  }
+}
+
+// [palacan-m6a5d1] Il gettone di una chat e' stato rifiutato: se e' arrivato un segreto nuovo, si prova quello.
+export function riprovaCandidato(roomId) {
+  const id = String(roomId || '').trim();
+  const candidato = candidati.get(id);
+  if (candidato) provaConScheda(id, candidato);
 }
 
 // Dall'elenco delle stanze (normalizeRoom): tipo di stanza e verificatore attuale.
@@ -98,9 +132,10 @@ export async function imparaSegretoStanza(roomId, segreto) {
   if (!id || !segretoValido(segreto)) return false;
   const gia = segreti.get(id);
   if (gia && gia.segreto === segreto) return false;
-  if (gia && gia.confermato) return false;
+  if (gia && gia.confermato) { candidati.set(id, segreto); provaConScheda(id, segreto); return false; }  // [palacan-m6a4] vale se il verificatore cambia [palacan-m6a5d1] o se il server lo accetta gia'
   segreti.set(id, { segreto, confermato: false });
   await controlla(id);
+  if (!segretoConfermato(id)) provaConScheda(id, segreto);  // [palacan-m6a5d1] chat che il server non elenca
   return true;
 }
 
@@ -150,6 +185,7 @@ export async function impostaUtenteSegreti(username) {
 export function dimenticaSegreti() {
   clearTimeout(attesa);
   segreti.clear();
+  candidati.clear();  // [palacan-m6a4]
   stanze.clear();
   utente = null;
 }
@@ -176,4 +212,117 @@ export function segretoDaRinnovare(roomId) {
   segreti.set(id, { segreto: voce.segreto, confermato: true });
   salva();
   return true;
+}
+
+
+// [palacan-m6a4] Qualcuno e' uscito o e' stato tolto: segreto nuovo. Il server lo accetta solo con il gettone del
+// segreto attuale (vince il primo che ci prova); da li' il segreto nuovo parte con la prossima chiave di stanza, solo a
+// chi resta. Restituisce true se il cambio e' riuscito. Mai un'eccezione.
+export async function ruotaSegretoStanza(roomId, { cambia = apiService.cambiaVerificatore } = {}) {
+  const id = String(roomId || '').trim();
+  const vecchio = segretoConfermato(id);
+  if (!id || !vecchio || typeof cambia !== 'function') return false;
+  try {
+    const nuovo = nuovoSegretoStanza();
+    const verificatore = await verificatoreDa(nuovo);
+    await cambia(id, await gettoneDa(vecchio), verificatore);
+    if (segretoConfermato(id) !== vecchio) return false;
+    segreti.set(id, { segreto: nuovo, confermato: true, daCondividere: true });
+    stanze.set(id, { ...(stanze.get(id) || { privata: true }), verificatore });
+    salva();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// [palacan-m6a5d1] Segreto di un gruppo privato appena creato: generato subito (non al primo messaggio), cosi' si puo'
+// invitare in busta sigillata anche prima di scrivere. Restituisce true se l'ha generato e il server l'ha accettato.
+export async function generaSegretoStanza(roomId, token, { imposta = apiService.setRoomVerifier } = {}) {
+  const id = String(roomId || '').trim();
+  if (!id || segretoConfermato(id) || typeof imposta !== 'function') return false;
+  try {
+    const nuovo = nuovoSegretoStanza();
+    const verificatore = await verificatoreDa(nuovo);
+    await imposta(id, verificatore, token);
+    confermaSegreto(id, nuovo, verificatore);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// [palacan-m6a5d2a] Si aspetta la conferma del segreto appena arrivato (invito accettato): la chat compare subito
+// nell'elenco. true se ora c'e' un segreto confermato.
+export async function confermaSegretoStanza(roomId) {
+  const id = String(roomId || '').trim();
+  if (!id) return false;
+  if (segretoConfermato(id)) return true;
+  const voce = segreti.get(id);
+  const daProvare = (voce && !voce.confermato && voce.segreto) || candidati.get(id);
+  return daProvare ? provaConScheda(id, daProvare) : false;
+}
+
+// [palacan-m6b] Chat privata con il WebSocket anonimo (solo gettone di stanza, senza token): serve sapere quali chat
+// lo usano, il gettone pronto e un modo per dire "chi" manda il segnale di sessioni azzerate senza che il server lo
+// legga. Chi lo manda viaggia cifrato con una chiave ricavata dal segreto della stanza (solo i membri l'hanno):
+//   chiave = HMAC-SHA256(segreto, "palacan-reset-v1"), AES-GCM 256, nonce casuale di 12 byte, dati aggiuntivi = id
+//   della stanza; il nome e' allungato a 64 byte con zeri, cosi' la lunghezza non dice chi e'.
+const ETICHETTA_RESET = new TextEncoder().encode('palacan-reset-v1');
+const LUNGHEZZA_CHI = 64;
+
+// Chat privata con il segreto confermato: il suo WebSocket si apre con il solo gettone.
+export function stanzaAnonima(roomId) {
+  const id = String(roomId || '').trim();
+  return Boolean(id && stanze.get(id)?.privata !== false && segretoConfermato(id));
+}
+
+// Il gettone della chat, calcolato se serve (null senza un segreto confermato).
+export async function gettonePronto(roomId) {
+  const segreto = segretoConfermato(roomId);
+  return segreto ? gettoneDa(segreto) : null;
+}
+
+async function chiaveReset(segreto) {
+  const hmac = await crypto.subtle.importKey('raw', daBase64(segreto), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const grezza = await crypto.subtle.sign('HMAC', hmac, ETICHETTA_RESET);
+  return crypto.subtle.importKey('raw', grezza, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+// Il nome di chi manda il segnale, cifrato per i soli membri della chat (base64). null senza segreto o senza nome.
+export async function cifraChi(roomId, nome = utente) {
+  const id = String(roomId || '').trim();
+  const segreto = segretoConfermato(id);
+  const chi = new TextEncoder().encode(String(nome || '').trim());
+  if (!segreto || chi.length === 0 || chi.length > LUNGHEZZA_CHI) return null;
+  const chiaro = new Uint8Array(LUNGHEZZA_CHI);
+  chiaro.set(chi);
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const cifrato = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce, additionalData: new TextEncoder().encode(id) }, await chiaveReset(segreto), chiaro,
+  ));
+  const tutto = new Uint8Array(12 + cifrato.length);
+  tutto.set(nonce);
+  tutto.set(cifrato, 12);
+  return base64(tutto);
+}
+
+// Il nome dentro un segnale ricevuto, o null (segreto diverso, stanza diversa, dati alterati). Mai un'eccezione.
+export async function apriChi(roomId, chi) {
+  try {
+    const id = String(roomId || '').trim();
+    const segreto = segretoConfermato(id);
+    if (!segreto || typeof chi !== 'string') return null;
+    const tutto = daBase64(chi);
+    if (tutto.length !== 12 + LUNGHEZZA_CHI + 16) return null;
+    const chiaro = new Uint8Array(await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: tutto.slice(0, 12), additionalData: new TextEncoder().encode(id) }, await chiaveReset(segreto), tutto.slice(12),
+    ));
+    let fine = chiaro.length;
+    while (fine > 0 && chiaro[fine - 1] === 0) fine -= 1;
+    const nome = new TextDecoder().decode(chiaro.slice(0, fine)).trim();
+    return nome || null;
+  } catch (_) {
+    return null;
+  }
 }

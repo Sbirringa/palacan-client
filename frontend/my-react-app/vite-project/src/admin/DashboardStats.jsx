@@ -138,9 +138,7 @@ export default function DashboardStats({ authToken }) {
                   {' → '}
                   {a.action}
                 </span>
-                <span className={T.textFaint}>
-                  {a.created_at ? new Date(a.created_at).toLocaleString('it-IT') : ''}
-                </span>
+                {/* [palacan-m3c] nessuna data: le azioni sono in ordine, dalla piu' recente */}
               </div>
             ))}
           </div>

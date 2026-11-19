@@ -267,7 +267,8 @@ export function assicuraChiavePrincipale({ io, token, dispositivo, curva, api = 
       const per = `${t(dispositivo)}|${t(curva)}|${locale.impronta}`;
       if (!segno || segno.per !== per || ora() - (Number(segno.quando) || 0) > RIFIRMA_MS) {
         const f = firmaConPrincipale(locale, CONTESTO_DISPOSITIVO, testoFirmaDispositivo(me, dispositivo, curva));
-        await api.putFirmaDispositivo(t(dispositivo), { impronta_principale: locale.impronta, firma_ed: f.fe, firma_pq: f.fq }, token);
+        // [palacan-m6d1b] dispositivo appena ripristinato: la sua registrazione sul server puo' arrivare un attimo dopo (404)
+        await finoAlDispositivo(() => api.putFirmaDispositivo(t(dispositivo), { impronta_principale: locale.impronta, firma_ed: f.fe, firma_pq: f.fq }, token));
         scriviJson(archivioSegno(me), { per, quando: ora() });
         console.log('🛡️ [L4c] questo dispositivo e\' firmato dalla chiave principale');
       }
@@ -278,6 +279,21 @@ export function assicuraChiavePrincipale({ io, token, dispositivo, curva, api = 
       return { stato: 'errore', errore: (e && (e.codice || e.message)) || 'errore' };
     }
   });
+}
+
+// [palacan-m6d1b] La firma di questo dispositivo puo' partire prima che il dispositivo sia registrato sul server (le due cose
+// partono insieme all'accesso): il server risponde 404. Si riprova qualche volta a breve invece di restare non firmato
+// fino al prossimo accesso (senza firma gli altri non gli mandano le chiavi di stanza). Altri errori: come prima.
+export const ATTESE_DISPOSITIVO_MS = [1000, 2000, 4000, 8000];
+export async function finoAlDispositivo(operazione, attendi = (ms) => new Promise((ok) => setTimeout(ok, ms))) {
+  for (let i = 0; ; i += 1) {
+    try {
+      return await operazione();
+    } catch (e) {
+      if (!(e && e.status === 404) || i >= ATTESE_DISPOSITIVO_MS.length) throw e;
+      await attendi(ATTESE_DISPOSITIVO_MS[i]);
+    }
+  }
 }
 
 /** Firma un ALTRO proprio dispositivo (approvazione, L4c4). Serve la chiave principale su questo dispositivo. */

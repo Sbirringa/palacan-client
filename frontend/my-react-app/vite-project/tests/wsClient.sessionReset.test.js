@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 
 vi.mock('../src/apiService', () => ({ API_URL: 'http://prova.invalid' }));
-vi.mock('../src/utils/segretiStanze', () => ({ gettoneInMemoria: () => null }));
+vi.mock('../src/utils/segretiStanze', () => ({ gettoneInMemoria: () => null, stanzaAnonima: () => false, gettonePronto: async () => null, cifraChi: async () => null, apriChi: async () => null, riprovaCandidato: () => {} }));  // [palacan-m6b-mock]
 
 const socketCreati = [];
 class SocketFinto {

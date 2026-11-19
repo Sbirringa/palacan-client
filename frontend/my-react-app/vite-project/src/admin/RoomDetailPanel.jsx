@@ -282,7 +282,7 @@ export default function RoomDetailPanel({ authToken, currentUsername, showToast 
               <div className="min-w-0">
                 <h4 className={`truncate text-sm font-medium ${T.text}`}>{detail.name || selectedRoomName}</h4>
                 <p className={`text-xs ${T.textFaint}`}>
-                  {t('admin.room_detail.created_by_prefix')} {detail.creator_username || '—'} · {formatDateTime(detail.created_at)}
+                  {t('admin.room_detail.created_by_prefix')} {detail.creator_username || '—'}{detail.created_at ? ` · ${formatDateTime(detail.created_at)}` : ''}
                 </p>
               </div>
               <button
@@ -379,7 +379,7 @@ export default function RoomDetailPanel({ authToken, currentUsername, showToast 
                             <p className={`text-[11px] ${T.textFaint}`}>
                               {m.global_role?.name || t('admin.room_detail.no_global_role')}
                               {m.local_role?.name ? ` · ${m.local_role.name}` : ''}
-                              {' · '}{t('admin.room_detail.since_prefix')} {formatDateTime(m.joined_at)}
+                              {m.joined_at ? <>{' · '}{t('admin.room_detail.since_prefix')} {formatDateTime(m.joined_at)}</> : null}
                             </p>
                           </div>
                         </div>

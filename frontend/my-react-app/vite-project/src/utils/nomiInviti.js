@@ -10,6 +10,11 @@
 import * as apiService from '../apiService';
 import { nomeLocale, imparaNomeStanza, utenteCorrenteNomi } from './nomiStanze';
 import { sigilla, apriSigillo, chiaviBustaDi } from './busteSigillate';  // [palacan-cl2f] chiaviBustaDi
+import { inviaInvitoSigillato } from './busteSigillate';  // [palacan-m6a3]
+import { registraInvitoMandato } from './invitiPrivati';  // [palacan-m6a5d1]
+import { senzaIscrizioni } from './elencoStanze';  // [palacan-m6a5d2a]
+import { privataNota, segnaSenzaIscrizioni } from './elencoStanze';  // [palacan-m6a5d2b2]
+import { dimenticaBustaDi } from './busteSigillate';  // [palacan-m6a5d2a] ogni nuovo tentativo rilegge la busta
 import { bustaInAttesaDiFirma } from './busteSigillate';  // [palacan-cl2g2]
 
 // [palacan-cl2g] chi invita (per riconoscere la chiave principale gia' ricordata dell'invitato)
@@ -50,10 +55,31 @@ export async function bustaNomePer(roomId, invitato, token) {
 
 // Al posto di apiService.inviteUserToRoom: con la busta se possibile, altrimenti la chiamata di sempre.
 export async function invitaConNome(roomId, invitato, token) {
+  // [palacan-m6a5d2a] gruppo privato senza iscrizioni sul server: basta la busta (niente invito del server)
+  if (await senzaIscrizioni(roomId)) {
+    await registraInvitoMandato(roomId, invitato).catch(() => false);
+    const mandata = await inviaInvitoSigillato(chiInvita(), token, { destinatario: invitato, stanza: roomId });
+    // busta non ancora possibile (chiavi dell'invitato appena create o non ancora firmate): si riprova da sola
+    if (!mandata) riprovaBustaInvito(roomId, invitato, token);
+    return { ok: true };
+  }
   const busta = await bustaNomePer(roomId, invitato, token);
-  return busta
-    ? apiService.inviteUserToRoom(roomId, invitato, token, busta)
-    : apiService.inviteUserToRoom(roomId, invitato, token);
+  let esito;
+  try {
+    esito = await (busta
+      ? apiService.inviteUserToRoom(roomId, invitato, token, busta)
+      : apiService.inviteUserToRoom(roomId, invitato, token));
+  } catch (errore) {
+    // [palacan-m6a5d2b2] gruppo privato nato con le iscrizioni che il server non conosce piu' (migrazione M6a5d3, rotta chiusa):
+    // l'invito va solo in busta, come nei gruppi nati senza iscrizioni, e da qui in poi sempre cosi'
+    if (![403, 410].includes(errore && errore.status) || !(await privataNota(roomId))) throw errore;
+    await segnaSenzaIscrizioni(roomId).catch(() => false);
+    return invitaConNome(roomId, invitato, token);
+  }
+  // [palacan-m6a3] anche la busta d'invito nella casella dell'invitato (id, segreto, nome): dal taglio M6a5 bastera' questa
+  inviaInvitoSigillato(chiInvita(), token, { destinatario: invitato, stanza: roomId }).catch(() => false);
+  registraInvitoMandato(roomId, invitato).catch(() => false);  // [palacan-m6a5d1] entra nello stato solo se accetta
+  return esito;
 }
 
 // Inviti ricevuti: apre le buste e mette il nome al posto di quello (vuoto) del server.
@@ -72,4 +98,21 @@ export async function apriNomiInviti(inviti, username = utenteCorrenteNomi()) {
       return invito;
     }
   }));
+}
+
+// [palacan-m6a5d2a] Invito in busta che non e' partito: si riprova da solo, con pause crescenti (circa quattro minuti in
+// tutto), e ci si ferma appena parte. Mai un'eccezione.
+const PAUSE_INVITO = [2000, 3000, 5000, 8000, 12000, 20000, 30000, 60000, 120000];
+export function riprovaBustaInvito(roomId, invitato, token, { attese = PAUSE_INVITO, invia = inviaInvitoSigillato } = {}) {
+  let passo = 0;
+  const giro = () => {
+    if (passo >= attese.length) return;
+    setTimeout(async () => {
+      passo += 1;
+      dimenticaBustaDi(invitato);
+      const partita = await Promise.resolve(invia(chiInvita(), token, { destinatario: invitato, stanza: roomId })).catch(() => false);
+      if (!partita) giro();
+    }, attese[passo]);
+  };
+  giro();
 }

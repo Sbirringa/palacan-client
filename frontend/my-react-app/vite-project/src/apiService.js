@@ -1,6 +1,14 @@
 import { eGruppoPrivato, imparaNomeStanza, nomeLocale } from './utils/nomiStanze';  // [palacan-metadati-a3.1]
 import { specchia } from './utils/specchioDati';  // [palacan-metadati-a4.3b]
+import { contattiLocali, ricordaDalServer, aggiungiContatto, togliContatto } from './utils/rubricaLocale';  // [palacan-m6d1]
+import { contattiSoloLocali, voceContatto } from './utils/rubricaLocale';  // [palacan-m6d2]
+import { importaDalServer, rubricaImportata, segnaRubricaImportata } from './utils/rubricaLocale';  // [palacan-m6d3]
+import { prendiRecapitoInvitoPendente } from './utils/linkInvito';  // [palacan-m6d3]
+import { imparaRecapitoDaContatto } from './utils/recapito';  // [palacan-m6d3]
+import { chiediContatto, accettaRichiesta, rifiutaRichiesta, richiesteRicevute, richiesteInviate } from './utils/richiesteContatto';  // [palacan-m6d2]
 import { registraStanzaSegreto } from './utils/segretiStanze';  // [palacan-metadati-a4.1b]
+import { ricordaNumeri } from './utils/bloccati';  // [palacan-m3b]
+import { ordinaStanze } from './utils/ultimaAttivita';  // [palacan-m3b]
 // src/apiService.js
 //
 // v1.5 rispetto alla v1.4: AGGIUNTA searchContacts(), mancante rispetto
@@ -854,11 +862,169 @@ export const resetPasswordWithRecoveryCode = async (username, recoveryCode, newP
    ROOMS
    ========================================================================== */
 
+// [palacan-m6a1] chat private: elenco e preferenze sul dispositivo (utils/elencoStanze.js)
+import { applicaElenco, impostaPreferenza, segnaLetta, dimenticaStanza } from './utils/elencoStanze';
+
+// [palacan-m6a5b] Chat private con il gettone di stanza al posto delle iscrizioni sul server. Il gettone lo conoscono solo
+// i membri (viene dal segreto di stanza) e non dice chi chiede: scheda, non letti, timer, "elimina per tutti" e segnali
+// di chiamata passano da li'. L'elenco delle chat private e' quello del dispositivo (elencoStanze), "nascondi per me" e
+// "letto fino a" restano sul dispositivo, i membri vengono dallo stato firmato del gruppo quando il server non li dice.
+// Le chat aziendali restano come prima (appartenenza ai reparti dichiarata).
+import { privataNota, voceElenco, stanzePrivateNote, nascondiMessaggio, nascostiDi } from './utils/elencoStanze';
+import { leggiStatoGruppo } from './utils/statoGruppo';
+import { creaChatDiretta } from './utils/chatDirette';  // [palacan-m6a5d2b1] le chat dirette Free le crea l'app
+import { chatDirettaCon } from './utils/chatDirette';  // [palacan-m6e]
+import { bloccaSulDispositivo, sbloccaSulDispositivo, bloccatiSulDispositivo, periodiSulDispositivo, importaBlocchiDalServer, blocchiImportati, segnaBlocchiImportati } from './utils/blocchiLocali';  // [palacan-m6e]
+import { conChi } from './utils/elencoStanze';  // [palacan-m6a5d2b1] con chi e' una chat diretta
+
+// Gettone della chat privata nota al dispositivo e con il segreto confermato; altrimenti null (si fa come prima).
+async function gettonePrivata(roomId) {
+  try {
+    const id = normalizeRoomId(roomId);
+    if (!id || !(await privataNota(id))) return null;
+    const segreto = segretoConfermato(id);
+    return segreto ? await gettoneDa(segreto) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Richiesta SENZA accesso utente: solo il gettone di stanza.
+const conGettone = (endpoint, gettone, options = {}, query = null) =>
+  fetchJson(endpoint, { ...options, headers: { ...(options.headers || {}), 'X-Palacan-Room-Token': gettone } }, query);
+
+const numeroOrdine = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+// Messaggi nascosti "per me" sul dispositivo: non si mostrano.
+function senzaNascosti(roomId, messaggi) {
+  const nascosti = nascostiDi(roomId);
+  return nascosti.size ? messaggi.filter((m) => !nascosti.has(String(m && m.id))) : messaggi;
+}
+
+// Non letti di una chat privata: messaggi dopo il "letto fino a" del dispositivo (null se il dispositivo non lo sa).
+async function nonLettiPrivata(id, gettone, ultimo) {
+  const voce = voceElenco(id);
+  const letto = numeroOrdine(voce && voce.letto);
+  if (letto === null) return null;
+  if (ultimo !== null && ultimo <= letto) return 0;
+  const r = await conGettone(`/rooms/${encodeURIComponent(id)}/non-letti`, gettone, { method: 'GET' }, { dopo: letto });
+  return numeroOrdine(r && r.non_letti);
+}
+
+// [palacan-m6a5d1] Scheda di una chat privata con un gettone dato (anche di un segreto non ancora confermato): il server
+// risponde solo al gettone del verificatore attuale. La usa segretiStanze per confermare un segreto.
+export const getSchedaStanza = async (roomId, gettone) =>
+  conGettone(`/rooms/${encodeURIComponent(normalizeRoomId(roomId))}/scheda`, gettone, { method: 'GET' });
+import { riprovaCandidato } from './utils/segretiStanze';  // [palacan-m6a5d1]
+
+// Chat privata che il server non mette nell'elenco: scheda con il gettone, membri dallo stato firmato del gruppo.
+// Stato valido in cui non ci sei piu' (uscito da un altro dispositivo): la chat esce dall'elenco del dispositivo.
+async function stanzaDaScheda(id, gettone) {
+  const scheda = await conGettone(`/rooms/${encodeURIComponent(id)}/scheda`, gettone, { method: 'GET' });
+  if (!scheda || typeof scheda !== 'object') return null;
+  const io = utenteCorrenteNomi();
+  // [palacan-m6a5d2a] lo stato in memoria vale se ci siamo; altrimenti si rilegge (potremmo essere appena entrati)
+  const conosciuto = statoConosciuto(id);
+  const stato = conosciuto && io && Array.isArray(conosciuto.membri) && conosciuto.membri.includes(io)
+    ? conosciuto : ((io ? await leggiStatoGruppo(id, io) : null) || conosciuto);
+  const dentro = Boolean(stato && Array.isArray(stato.membri) && io && stato.membri.includes(io));
+  if (dentro) segnaNelloStato(id);
+  // fuori dallo stato: esce dall'elenco solo se il dispositivo ci aveva gia' visti dentro (uscita o rimozione);
+  // appena accettato un invito si aspetta che chi ha invitato ci aggiunga
+  if (stato && Array.isArray(stato.membri) && io && !dentro && vistoNelloStato(id)) {
+    await dimenticaStanza(id).catch(() => false);
+    return null;
+  }
+  const membri = stato && Array.isArray(stato.membri) ? stato.membri : [];
+  // [palacan-m6a5d2b1] chat diretta: "con chi sto parlando" (gli altri), come faceva il server
+  const diretta = (scheda.room_kind || scheda.roomKind) === 'direct';
+  const altri = diretta && io ? membri.filter((m) => m !== io) : membri;
+  // [palacan-m6a5d2b1] stato non ancora verificabile (la chiave di firma dell'altro arriva con la sua prima chiave): l'altro dalla busta
+  if (diretta && !altri.length && conChi(id)) altri.push(conChi(id));
+  return normalizeRoom({ ...scheda, id, name: '', participant_usernames: altri });
+}
+
+// Elenco del server + chat private note solo al dispositivo; non letti delle chat private con il gettone.
+async function conChatPrivate(elenco) {
+  try {
+    const presenti = new Set(elenco.map((s) => String(s && s.id)));
+    const mancanti = (await stanzePrivateNote()).filter((id) => !presenti.has(id));
+    const aggiunte = [];
+    for (const id of mancanti) {
+      const gettone = await gettonePrivata(id);
+      if (!gettone) continue;
+      try {
+        const stanza = await stanzaDaScheda(id, gettone);
+        if (stanza) aggiunte.push(stanza);
+      } catch (_) {
+        riprovaCandidato(id);  // [palacan-m6a5d1] segreto cambiato: se il nuovo e' gia' arrivato, vale quello
+        /* 403: gettone non piu' valido (segreto cambiato); rete: si riprova al prossimo elenco */
+      }
+    }
+    const tutte = aggiunte.length ? elenco.concat(await applicaElenco(aggiunte)) : elenco;
+    const conNonLetti = await Promise.all(tutte.map(async (stanza) => {
+      const privata = stanza && !stanza.workspace_id && !stanza.workspaceId && !stanza.is_corporate && !stanza.isCorporate;
+      const gettone = privata ? await gettonePrivata(stanza.id) : null;
+      if (!gettone) return stanza;
+      try {
+        const quanti = await nonLettiPrivata(String(stanza.id), gettone, numeroOrdine(stanza.ultimo_numero ?? stanza.ultimoNumero));
+        return quanti === null ? stanza : { ...stanza, unread_count: quanti, unreadCount: quanti };
+      } catch (_) {
+        return stanza;
+      }
+    }));
+    return aggiunte.length ? ordinaStanze(conNonLetti) : conNonLetti;
+  } catch (_) {
+    return elenco;
+  }
+}
+
+// Membri di una chat privata quando il server non li dice: dallo stato firmato del gruppo; id e dispositivi attivi
+// chiesti per nome, senza dire la chat.
+async function membriDalloStato(id, token) {
+  const io = utenteCorrenteNomi();
+  if (!io || !(await gettonePrivata(id))) return null;
+  const conosciuto = statoConosciuto(id);  // [palacan-m6a5d2a] se in memoria non ci siamo, si rilegge (appena aggiunti)
+  let stato = conosciuto && Array.isArray(conosciuto.membri) && conosciuto.membri.includes(io)  // [palacan-m6a5d2b1] let
+    ? conosciuto : ((await leggiStatoGruppo(id, io)) || conosciuto);
+  if (stato && Array.isArray(stato.membri) && stato.membri.includes(io)) {
+    segnaNelloStato(id);
+    ingressoConfermato(id);
+  } else {
+    // anche se lo stato non si legge ancora (la chiave di firma di chi ci ha invitato arriva con la sua prima chiave)
+    ripetiIngresso(id, token).catch(() => false);  // [palacan-m6a5d2a] chi ci ha invitato non ci ha ancora aggiunti
+  }
+  // [palacan-m6a5d2b1] chat diretta il cui stato non si sa ancora verificare: i due della chat sono io e l'altro (dalla busta
+  // d'invito verificata o da chi l'ha creata); cosi' si possono chiedere le chiavi mancanti e arriva la sua chiave di firma
+  if (!stato && conChi(id)) stato = { membri: [io, conChi(id)] };
+  if (!stato || !Array.isArray(stato.membri) || !stato.membri.includes(io)) return null;
+  const users = stato.membri.map((username) => normalizeUser({ id: null, username }));
+  users.membershipVersion = null;
+  users.creatore = typeof stato.creatore === 'string' ? stato.creatore : null;
+  users.dispositivi = null;
+  const conStato = applicaStatoAiMembri(users, stato, io);
+  try {
+    const r = await fetchWithAuth('/keys/dispositivi-attivi', token, {
+      method: 'POST',
+      body: JSON.stringify({ utenti: stato.membri, con_id: true }),
+    });
+    if (Array.isArray(r?.dispositivi)) conStato.dispositivi = r.dispositivi.map(String);
+    const ids = new Map((Array.isArray(r?.utenti) ? r.utenti : []).map((u) => [String(u?.username || '').toLowerCase(), u?.id]));
+    for (const u of conStato) {
+      const trovato = ids.get(String(u.username || '').toLowerCase());
+      if (trovato !== undefined && trovato !== null) u.id = trovato;
+    }
+  } catch (_) {
+    /* senza dispositivi e senza id: le chiavi si condividono comunque per nome */
+  }
+  return conStato;
+}
+
 export const getRooms = async (token) => {
   const res = await fetchWithAuth('/rooms/', token, {
     method: 'GET',
   });
-  return Array.isArray(res) ? res.map(normalizeRoom) : [];
+  return Array.isArray(res) ? conChatPrivate(ordinaStanze(await applicaElenco(res.map(normalizeRoom)))) : [];  // [palacan-m3b] ordine deciso dal dispositivo [palacan-m6a1] chat private ricordate sul dispositivo [palacan-m6a5b] piu' quelle che il server non conosce, non letti con il gettone
 };
 
 export const createRoom = async (name, password, token, asDepartment = false) => {
@@ -871,6 +1037,12 @@ export const createRoom = async (name, password, token, asDepartment = false) =>
     }),
   });
 
+  return normalizeRoom(res);
+};
+
+// [palacan-m6a5d2a] gruppo privato nuovo: al server solo il verificatore (nessuna iscrizione, nessun creatore)
+export const creaStanzaPrivata = async (verificatore, token, { diretta = false } = {}) => {  // [palacan-m6a5d2b1] anche chat dirette
+  const res = await fetchWithAuth('/gruppi-senza-iscrizioni/', token, { method: 'POST', body: JSON.stringify(diretta ? { verificatore, diretta: true } : { verificatore }) });
   return normalizeRoom(res);
 };
 
@@ -925,7 +1097,7 @@ export const getRoomMessages = async (roomId, token) => {
       });
       if (risposta.ok) {
         const elenco = await risposta.json();
-        return Array.isArray(elenco) ? elenco.map(normalizeMessage) : [];
+        return Array.isArray(elenco) ? senzaNascosti(safeRoomId, ricordaNumeri(elenco).map(normalizeMessage)) : [];  // [palacan-m3b] numeri d'ordine per i blocchi [palacan-m6a5b] senza i nascosti sul dispositivo
       }
     } catch (_) {
       /* si torna al modo di sempre */
@@ -939,19 +1111,46 @@ export const getRoomMessages = async (roomId, token) => {
       method: 'GET',
     }
   );
-  return Array.isArray(res) ? res.map(normalizeMessage) : [];
+  return Array.isArray(res) ? senzaNascosti(safeRoomId, ricordaNumeri(res).map(normalizeMessage)) : [];  // [palacan-m3b] numeri d'ordine per i blocchi [palacan-m6a5b] senza i nascosti sul dispositivo
+};
+
+// [palacan-m6a2] chat private: versioni dei membri dallo stato cifrato del gruppo, dispositivi senza dire la chat
+import { applicaStatoAiMembri } from './utils/membriDaStato';
+import { statoConosciuto } from './utils/statoGruppo';
+import { utenteCorrenteNomi } from './utils/nomiStanze';
+
+export const getDispositiviAttivi = async (utenti, token) => {
+  const res = await fetchWithAuth('/keys/dispositivi-attivi', token, {
+    method: 'POST',
+    body: JSON.stringify({ utenti: Array.isArray(utenti) ? utenti : [] }),
+  });
+  return Array.isArray(res?.dispositivi) ? res.dispositivi.map(String) : null;
 };
 
 export const getRoomUsers = async (roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  // [palacan-ultimi_ritocchi] chat privata nota al dispositivo: i membri vengono dallo stato firmato del gruppo, senza chiedere al
+  // server (la domanda gli direbbe chi sta guardando quale chat; tanto rispondeva 403). Stato non ancora noto o in cui
+  // non ci sei: lo stesso errore di prima.
+  if (await privataNota(safeRoomId).catch(() => false)) {
+    const dalloStato = await membriDalloStato(safeRoomId, token);
+    if (dalloStato) return dalloStato;
+    throw Object.assign(new Error('Membri della chat privata non ancora noti'), { status: 403 });
+  }
 
-  const res = await fetchWithAuth(
-    `/rooms/${encodeURIComponent(safeRoomId)}/participants`,
-    token,
-    {
-      method: 'GET',
-    }
-  );
+  let res;
+  try {
+    res = await fetchWithAuth(
+      `/rooms/${encodeURIComponent(safeRoomId)}/participants`,
+      token,
+      { method: 'GET' }
+    );
+  } catch (errore) {
+    // [palacan-m6a5b] chat privata che il server non conosce: membri dallo stato firmato del gruppo
+    const dalloStato = errore && (errore.status === 403 || errore.status === 404) ? await membriDalloStato(safeRoomId, token) : null;
+    if (dalloStato) return dalloStato;
+    throw errore;
+  }
 
   /* FIX (rotazione Megolm su cambio composizione gruppo): il backend ora
      restituisce { participants, membership_version } invece del solo
@@ -976,6 +1175,17 @@ export const getRoomUsers = async (roomId, token) => {
     typeof res?.membership_version === 'number' ? res.membership_version : null;
   users.creatore = typeof res?.creatore === 'string' ? res.creatore : null;  // [palacan-metadati-a4.2b]
   users.dispositivi = Array.isArray(res?.dispositivi) ? res.dispositivi.map(String) : null;  // [palacan-l3b]
+  // [palacan-m6a2] chat privata con stato cifrato valido: versioni e creatore dallo stato firmato, dispositivi senza la chat
+  const conStato = applicaStatoAiMembri(users, statoConosciuto(safeRoomId), utenteCorrenteNomi());
+  if (conStato !== users) {
+    try {
+      const dispositivi = await getDispositiviAttivi(conStato.map((u) => u.username).filter(Boolean), token);
+      if (Array.isArray(dispositivi)) conStato.dispositivi = dispositivi;
+    } catch (_) {
+      /* restano quelli del server */
+    }
+    return conStato;
+  }
   return users;
 };
 
@@ -1023,8 +1233,31 @@ export const getIceServers = async (token) => {
 };
 
 export const signalCall = async (roomId, targetUserId, type, data, token) => {
+  const gettone = await gettonePrivata(roomId);  // [palacan-m6a5b] chat privata: si dimostra di esserci con il gettone
+  // [palacan-m6c] chat privata: il segnale parte SENZA token, con il solo gettone di stanza (il server non sa chi
+  // chiama). Un destinatario "nome:<utente>" (chi ci ha chiamato senza dire il suo id) si indica per nome.
+  if (gettone) {
+    const perNome = typeof targetUserId === 'string' && targetUserId.startsWith('nome:');
+    const risposta = await fetch(`${API_URL}/calls/segnale`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Palacan-Room-Token': gettone },
+      body: JSON.stringify({
+        room_id: String(roomId),
+        ...(perNome ? { target_username: targetUserId.slice(5) } : { target_user_id: targetUserId }),
+        type,
+        data: data ?? null,
+      }),
+    });
+    if (risposta.ok) return risposta.json();
+    if (perNome) {
+      const errore = new Error('Segnale di chiamata non consegnato');
+      errore.status = risposta.status;
+      throw errore;
+    }
+  }
   return fetchWithAuth('/calls/signal', token, {
     method: 'POST',
+    ...(gettone ? { headers: { 'X-Palacan-Room-Token': gettone } } : {}),
     body: JSON.stringify({
       room_id: String(roomId),
       target_user_id: targetUserId,
@@ -1045,15 +1278,30 @@ export const renameRoom = async (roomId, newName, token) => {
 
 export const leaveRoom = async (roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
-
-  return fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/leave`, token, {
-    method: 'POST',
-  });
+  const privata = await privataNota(safeRoomId).catch(() => false);  // [palacan-m6a5b]
+  let esito = { ok: true };
+  try {
+    esito = await fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/leave`, token, {
+      method: 'POST',
+    });
+  } catch (errore) {
+    if (!privata) throw errore;  // [palacan-m6a5b] chat privata: il server puo' non saperne niente, si esce lo stesso
+  }
+  await dimenticaStanza(safeRoomId).catch(() => false);  // [palacan-m6a1] fuori anche dall'elenco del dispositivo
+  return esito;
 };
 
 // [palacan-metadati-3.4c] il segreto di cancellazione (se c'e') dimostra di essere l'autore senza che il server sappia chi e'
 export const deleteMessage = async (roomId, messageId, token, segretoCancellazione = null) => {
   const safeRoomId = normalizeRoomId(roomId);
+  // [palacan-m6a5b] chat privata: elimina per tutti con gettone e segreto di cancellazione, senza accesso utente
+  const gettone = segretoCancellazione ? await gettonePrivata(safeRoomId) : null;
+  if (gettone) {
+    return conGettone(`/rooms/${encodeURIComponent(safeRoomId)}/messaggi/${encodeURIComponent(messageId)}`, gettone, {
+      method: 'DELETE',
+      headers: { 'X-Palacan-Delete-Token': segretoCancellazione },
+    });
+  }
   return fetchWithAuth(
     `/rooms/${encodeURIComponent(safeRoomId)}/messages/${encodeURIComponent(messageId)}`,
     token,
@@ -1066,6 +1314,7 @@ export const deleteMessage = async (roomId, messageId, token, segretoCancellazio
 
 export const hideMessageForMe = async (roomId, messageId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  if (await nascondiMessaggio(safeRoomId, messageId)) return { ok: true };  // [palacan-m6a5b] chat privata: solo sul dispositivo
   return fetchWithAuth(
     `/rooms/${encodeURIComponent(safeRoomId)}/messages/${encodeURIComponent(messageId)}/hide`,
     token,
@@ -1073,8 +1322,10 @@ export const hideMessageForMe = async (roomId, messageId, token) => {
   );
 };
 
+// [palacan-m6a1] chat privata nota al dispositivo: silenziata solo qui, il server non lo sa
 export const muteRoomNotifications = async (roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  if (await impostaPreferenza(safeRoomId, 'silenziata', true)) return { ok: true };
   return fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/mute-notifications`, token, {
     method: 'POST',
   });
@@ -1082,6 +1333,7 @@ export const muteRoomNotifications = async (roomId, token) => {
 
 export const unmuteRoomNotifications = async (roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  if (await impostaPreferenza(safeRoomId, 'silenziata', false)) return { ok: true };  // [palacan-m6a1]
   return fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/unmute-notifications`, token, {
     method: 'POST',
   });
@@ -1089,14 +1341,23 @@ export const unmuteRoomNotifications = async (roomId, token) => {
 
 export const setAutoDeleteTimer = async (roomId, minutes, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  const gettone = await gettonePrivata(safeRoomId);  // [palacan-m6a5b] chat privata: timer con il gettone, senza dire chi
+  if (gettone) {
+    return conGettone(`/rooms/${encodeURIComponent(safeRoomId)}/timer`, gettone, {
+      method: 'PUT',
+      body: JSON.stringify({ minutes: Number(minutes) > 0 ? Number(minutes) : null }),
+    });
+  }
   return fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/auto-delete`, token, {
     method: 'PATCH',
     body: JSON.stringify({ minutes }),
   });
 };
 
+// [palacan-m6a1] chat privata nota al dispositivo: preferita solo qui, il server non lo sa
 export const favoriteRoom = async (roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  if (await impostaPreferenza(safeRoomId, 'preferita', true)) return { ok: true };
   return fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/favorite`, token, {
     method: 'POST',
   });
@@ -1104,6 +1365,7 @@ export const favoriteRoom = async (roomId, token) => {
 
 export const unfavoriteRoom = async (roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  if (await impostaPreferenza(safeRoomId, 'preferita', false)) return { ok: true };  // [palacan-m6a1]
   return fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/unfavorite`, token, {
     method: 'POST',
   });
@@ -1121,31 +1383,100 @@ export const reportUser = async (reportedUserId, reason, description, roomId, to
   });
 };
 
-export const blockUser = async (userId, token) => {
+// [palacan-m6e] Utenti Free: chi hai bloccato vive sul dispositivo (utils/blocchiLocali.js), il server non lo sa. Il periodo
+// di blocco si misura col numero d'ordine della chat diretta con quella persona (come prima, M3b). Dal server i blocchi
+// di prima si importano una volta. Aziendali: come prima (il blocco non e' disponibile, lo gestisce l'azienda).
+async function numeroChatDirettaCon(nome, token) {
+  const chat = nome ? await chatDirettaCon(nome, token).catch(() => null) : null;
+  if (!chat || !chat.id) return 0;
+  const voce = voceElenco(chat.id);
+  const n = Number((voce && voce.ultimo) ?? chat.ultimo_numero ?? chat.ultimoNumero ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+async function importaBlocchiUnaVolta(token) {
+  if (await blocchiImportati().catch(() => true)) return;
+  try {
+    const periodi = await fetchWithAuth('/users/block-periods', token);
+    const elenco = await fetchWithAuth('/users/blocked', token).catch(() => []);
+    await importaBlocchiDalServer(Array.isArray(periodi) ? periodi : [], Array.isArray(elenco) ? elenco : []);
+    await segnaBlocchiImportati();
+  } catch (errore) {
+    if (errore && [403, 404, 410].includes(errore.status)) await segnaBlocchiImportati().catch(() => false);
+  }
+}
+
+export const blockUser = async (userId, token, utente = null) => {
+  if (await contattiPrivati()) {  // [palacan-m6e]
+    const nome = String((utente && utente.username) || '').trim();
+    if (!nome) throw new Error('Utente non trovato');
+    await importaBlocchiUnaVolta(token);
+    await bloccaSulDispositivo({ username: nome, id: userId ?? (utente && utente.id) ?? null }, await numeroChatDirettaCon(nome, token));
+    return { blocked_user_id: String(userId ?? ''), blocked: true };
+  }
   return fetchWithAuth(`/users/${encodeURIComponent(userId)}/block`, token, {
     method: 'POST',
   });
 };
 
-export const unblockUser = async (userId, token) => {
+export const unblockUser = async (userId, token, utente = null) => {
+  if (await contattiPrivati()) {  // [palacan-m6e]
+    await importaBlocchiUnaVolta(token);
+    let nome = String((utente && utente.username) || '').trim();
+    if (!nome) {
+      const trovato = (await bloccatiSulDispositivo()).find((b) => String(b.id) === String(userId));
+      nome = trovato ? trovato.username : '';
+    }
+    await sbloccaSulDispositivo({ username: nome, id: userId }, await numeroChatDirettaCon(nome, token));
+    return { blocked_user_id: String(userId ?? ''), blocked: false };
+  }
   return fetchWithAuth(`/users/${encodeURIComponent(userId)}/block`, token, {
     method: 'DELETE',
   });
 };
 
 export const getBlockedUsers = async (token) => {
+  if (await contattiPrivati()) {  // [palacan-m6e] dal dispositivo
+    await importaBlocchiUnaVolta(token);
+    const elenco = await bloccatiSulDispositivo();
+    specchia('bloccati', elenco);
+    return elenco;
+  }
   const risposta = await fetchWithAuth('/users/blocked', token);  // [palacan-metadati-a4.3b] copia cifrata sul dispositivo
   specchia('bloccati', risposta);
   return risposta;
 };
 
+// [palacan-liste_locali] Utenti Free: liste personali sul dispositivo (cifrate, nel backup). Il server non sa ne' i nomi ne' quali chat
+// ci sono dentro. Le liste di prima si importano dal server una volta. Utenti aziendali: come prima.
+async function importaListeUnaVolta(token) {
+  if (await listeImportate().catch(() => true)) return;
+  try {
+    const elenco = await fetchWithAuth('/rooms/custom-lists', token);
+    await importaListeDalServer(Array.isArray(elenco) ? elenco : []);
+    await segnaListeImportate();
+  } catch (errore) {
+    if (errore && [403, 404, 410].includes(errore.status)) await segnaListeImportate().catch(() => false);
+  }
+}
+
 export const getCustomLists = async (token) => {
+  if (await contattiPrivati()) {  // [palacan-liste_locali]
+    await importaListeUnaVolta(token);
+    const elenco = await listeSulDispositivo();
+    specchia('liste', elenco);
+    return elenco;
+  }
   const risposta = await fetchWithAuth('/rooms/custom-lists', token);  // [palacan-metadati-a4.3b] copia cifrata sul dispositivo
   specchia('liste', risposta);
   return risposta;
 };
 
 export const createCustomList = async (name, token) => {
+  if (await contattiPrivati()) {  // [palacan-liste_locali]
+    await importaListeUnaVolta(token);
+    return creaLista(name);
+  }
   return fetchWithAuth('/rooms/custom-lists', token, {
     method: 'POST',
     body: JSON.stringify({ name }),
@@ -1154,6 +1485,7 @@ export const createCustomList = async (name, token) => {
 
 export const addRoomToList = async (listId, roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  if (await contattiPrivati()) return aggiungiAllaLista(listId, safeRoomId);  // [palacan-liste_locali]
   return fetchWithAuth(
     `/rooms/custom-lists/${encodeURIComponent(listId)}/rooms/${encodeURIComponent(safeRoomId)}`,
     token,
@@ -1163,6 +1495,7 @@ export const addRoomToList = async (listId, roomId, token) => {
 
 export const removeRoomFromList = async (listId, roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  if (await contattiPrivati()) return togliDallaLista(listId, safeRoomId);  // [palacan-liste_locali]
   return fetchWithAuth(
     `/rooms/custom-lists/${encodeURIComponent(listId)}/rooms/${encodeURIComponent(safeRoomId)}`,
     token,
@@ -1171,6 +1504,7 @@ export const removeRoomFromList = async (listId, roomId, token) => {
 };
 
 export const renameCustomList = async (listId, name, token) => {
+  if (await contattiPrivati()) return rinominaLista(listId, name);  // [palacan-liste_locali]
   return fetchWithAuth(`/rooms/custom-lists/${encodeURIComponent(listId)}`, token, {
     method: 'PATCH',
     body: JSON.stringify({ name }),
@@ -1178,6 +1512,7 @@ export const renameCustomList = async (listId, name, token) => {
 };
 
 export const deleteCustomList = async (listId, token) => {
+  if (await contattiPrivati()) return eliminaLista(listId);  // [palacan-liste_locali]
   return fetchWithAuth(`/rooms/custom-lists/${encodeURIComponent(listId)}`, token, {
     method: 'DELETE',
   });
@@ -1238,23 +1573,79 @@ export const deleteTask = async (taskId, token) => {
    ROOM INVITES
    ========================================================================== */
 
+// [palacan-m6a3] inviti ai gruppi privati: busta sigillata sul dispositivo (utils/invitiPrivati.js)
+import { accettaInvitoPrivato, rifiutaInvitoPrivato } from './utils/invitiPrivati';
+import { elencoInvitiPrivati } from './utils/invitiPrivati';  // [palacan-m6a5d2a]
+import { ripetiIngresso, ingressoConfermato } from './utils/invitiPrivati';  // [palacan-m6a5d2a] avviso d'ingresso ripetuto
+import { confermaSegretoStanza } from './utils/segretiStanze';  // [palacan-m6a5d2a]
+import { segnaSenzaIscrizioni, segnaNelloStato, vistoNelloStato } from './utils/elencoStanze';  // [palacan-m6a5d2a]
+
+const stanzaDegliInviti = new Map(); // invito -> stanza (dall'ultimo elenco)
+
 export const getRoomInvites = async (token) => {
   const res = await fetchWithAuth('/rooms/invites', token, {
     method: 'GET',
   });
-  return Array.isArray(res) ? res : [];
+  const elenco = Array.isArray(res) ? res : [];
+  for (const invito of elenco) {
+    const stanza = invito && (invito.room_id ?? invito.roomId);
+    if (invito && invito.id != null && stanza) stanzaDegliInviti.set(String(invito.id), String(stanza));
+  }
+  return conInvitiPrivati(elenco);  // [palacan-m6a5d2a] anche gli inviti arrivati solo in busta
 };
 
+// [palacan-m6a5d2a] inviti solo in busta (gruppi senza iscrizioni): stesso aspetto di quelli del server; se per lo
+// stesso gruppo c'e' anche l'invito del server, si mostra quello (una volta sola)
+const PREFISSO_PRIVATO = 'privato:';
+const idSoloBusta = (inviteId) => (String(inviteId ?? '').startsWith(PREFISSO_PRIVATO) ? String(inviteId).slice(PREFISSO_PRIVATO.length) : null);
+async function conInvitiPrivati(elenco) {
+  try {
+    const dalServer = new Set(elenco.map((i) => String(i && (i.room_id ?? i.roomId))));
+    const privati = (await elencoInvitiPrivati()).filter((p) => !dalServer.has(p.stanza));
+    return elenco.concat(privati.map((p) => ({
+      id: `${PREFISSO_PRIVATO}${p.stanza}`, room_id: p.stanza, roomId: p.stanza, room_name: p.nome || '', sender_username: p.da, solo_busta: true,
+    })));
+  } catch (_) {
+    return elenco;
+  }
+}
+
 export const acceptRoomInvite = async (inviteId, token) => {
-  return fetchWithAuth(`/rooms/invites/${encodeURIComponent(inviteId)}/accept`, token, {
-    method: 'POST',
-  });
+  const soloBusta = idSoloBusta(inviteId);  // [palacan-m6a5d2a] invito solo in busta: si accetta sul dispositivo
+  if (soloBusta) {
+    if (!(await accettaInvitoPrivato(soloBusta, { token }).catch(() => false))) throw new Error('Invito non piu\' disponibile');
+    await confermaSegretoStanza(soloBusta).catch(() => false);
+    await applicaElenco([{ id: soloBusta, room_kind: 'consumer', workspace_id: null, is_corporate: false }]);
+    await segnaSenzaIscrizioni(soloBusta).catch(() => false);
+    return { ok: true, room_id: soloBusta };
+  }
+  const stanza = stanzaDegliInviti.get(String(inviteId));
+  let esito;
+  try {
+    esito = await fetchWithAuth(`/rooms/invites/${encodeURIComponent(inviteId)}/accept`, token, {
+      method: 'POST',
+    });
+  } catch (errore) {
+    // [palacan-m6a5d3a] invito del server a una chat privata: il server non iscrive piu' (410), vale la busta arrivata insieme
+    if (errore && errore.status === 410 && stanza) return acceptRoomInvite(`${PREFISSO_PRIVATO}${stanza}`, token);
+    throw errore;
+  }
+  if (stanza) await accettaInvitoPrivato(stanza, { token }).catch(() => false);  // [palacan-m6a3] segreto e nome dalla busta [palacan-m6a5d1] e avviso a chi ha invitato
+  return esito;
 };
 
 export const rejectRoomInvite = async (inviteId, token) => {
-  return fetchWithAuth(`/rooms/invites/${encodeURIComponent(inviteId)}/reject`, token, {
+  const soloBusta = idSoloBusta(inviteId);  // [palacan-m6a5d2a] invito solo in busta: si rifiuta sul dispositivo
+  if (soloBusta) {
+    await rifiutaInvitoPrivato(soloBusta).catch(() => false);
+    return { ok: true };
+  }
+  const esito = await fetchWithAuth(`/rooms/invites/${encodeURIComponent(inviteId)}/reject`, token, {
     method: 'POST',
   });
+  const stanza = stanzaDegliInviti.get(String(inviteId));
+  if (stanza) await rifiutaInvitoPrivato(stanza).catch(() => false);  // [palacan-m6a3]
+  return esito;
 };
 
 export const inviteUserToRoom = async (roomId, targetUsername, token, bustaNome = null) => {  // [palacan-metadati-a3.2b2]
@@ -1359,7 +1750,27 @@ export const redeemInviteLink = async (inviteToken, password, token) => {
   );
 
   // [palacan-invito-richiesta] il link manda una richiesta di contatto: si risponde con l'esito, e la stanza solo se esiste gia' o nasce subito
-  return { esito: res?.esito || null, inviterUsername: res?.inviter_username || '', room: res?.room ? normalizeRoom(res.room) : null };
+  let esito = res?.esito || null;  // [palacan-m6d3]
+  const invitante = res?.inviter_username || '';
+  let room = res?.room ? normalizeRoom(res.room) : null;
+  // [palacan-m6a5d2b1] contatto creato (o gia' contatti senza chat): la chat diretta la crea questa app
+  // [palacan-m6d3] il server ha solo controllato il link (non registra piu' chi lo usa ne' la richiesta): la richiesta di contatto
+  // parte in busta, anonima con la chiave di recapito che l'invitante ha messo nel link dopo il #.
+  if (esito === 'richiesta_da_inviare' && invitante) {
+    const chiave = prendiRecapitoInvitoPendente();
+    if (chiave) imparaRecapitoDaContatto(invitante, chiave);
+    try {
+      const inviata = await chiediContatto(invitante, token, { viaInvito: true });
+      esito = inviata && inviata.contatto_creato ? 'contatto_creato' : 'richiesta_inviata';
+    } catch (e) {
+      const testo = String((e && e.message) || '');
+      if (/gi[aà] contatti/i.test(testo)) esito = 'gia_contatti';
+      else if (/gi[aà] inviata/i.test(testo)) esito = 'richiesta_inviata';
+      else throw e;
+    }
+  }
+  if (!room && invitante && (esito === 'contatto_creato' || esito === 'gia_contatti')) room = await creaChatDiretta(invitante, token).catch(() => null);
+  return { esito, inviterUsername: invitante, room };
 };
 
 /* ==========================================================================
@@ -1504,7 +1915,7 @@ export const getDeviceBundles = async (username, token) => {
     throw new Error('username mancante');
   }
 
-  const res = await fetchWithAuth(
+  const res = await leggiSenzaAccesso(  // [palacan-m6c]
     `/keys/${encodeURIComponent(username)}/device-bundles`,
     token,
     {
@@ -1524,12 +1935,41 @@ export const getDeviceBundles = async (username, token) => {
 };
 
 
+// [palacan-m6c] Chiavi pubbliche di un altro utente lette SENZA dire al server chi le chiede (niente token): con il
+// token il server vedeva "A ha preso le chiavi di B", cioe' A sta per scrivere a B. Si riprova con il token solo se
+// il server lo chiede (401: utente di un'azienda), se ci sono troppe richieste (429) o se la rete non risponde.
+async function leggiSenzaAccesso(endpoint, token, options = {}) {
+  try {
+    const risposta = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      headers: { ...DEFAULT_JSON_HEADERS, ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+    });
+    if (risposta.ok) return await risposta.json();
+    if (risposta.status !== 401 && risposta.status !== 429) {
+      let dettaglio = '';
+      try {
+        dettaglio = (await risposta.json())?.detail || '';
+      } catch (_) {
+        /* senza corpo */
+      }
+      const errore = new Error(dettaglio || `Errore ${risposta.status}`);
+      errore.status = risposta.status;
+      throw errore;
+    }
+  } catch (errore) {
+    if (errore && errore.status) throw errore;
+    /* rete: si riprova con l'accesso */
+  }
+  if (!token) throw new Error('Token mancante');
+  return fetchWithAuth(endpoint, token, options);
+}
+
 export const getKeyBundle = async (username, token) => {
   if (!username) {
     throw new Error('username mancante');
   }
 
-  const res = await fetchWithAuth(
+  const res = await leggiSenzaAccesso(  // [palacan-m6c]
     `/keys/${encodeURIComponent(username)}/key-bundle`,
     token,
     {
@@ -1561,7 +2001,7 @@ export const queryMatrixKeys = async (username, token = null) => {
   const endpoint = `/keys/query/${encodeURIComponent(username)}`;
 
   if (token) {
-    return await fetchWithAuth(endpoint, token, { method: 'GET' });
+    return await leggiSenzaAccesso(endpoint, token, { method: 'GET' });  // [palacan-m6c]
   }
 
   return await request(endpoint, {
@@ -1669,26 +2109,90 @@ export const searchContacts = async (query, token) => {
   return Array.isArray(res) ? res.map(normalizeUser) : [];
 };
 
+// [palacan-m6d2] Utenti Free: richieste di contatto e risposte in busta sigillata, rubrica e richieste sul dispositivo (il server
+// non sa piu' chi chiede il contatto a chi). Utenti aziendali: come prima (colleghi dichiarati, gestiti dall'azienda).
+async function contattiPrivati() {
+  // [palacan-ultimi_ritocchi] prima l'azienda: un account aziendale non aspetta niente. Senza azienda (Free) all'avvio il nome
+  // dell'utente sul dispositivo arriva un attimo dopo le prime richieste: si aspetta (al massimo 2 s) invece di
+  // trattarlo come aziendale e chiedere al server cose che per i Free non ha piu' (e che gli direbbero chi guarda cosa).
+  let azienda = null;
+  try {
+    azienda = await Promise.race([getSecureItem('workspace_id'), new Promise((ok) => setTimeout(() => ok(null), 1500))]);
+  } catch (_) {
+    azienda = null;
+  }
+  if (azienda) return false;
+  return attendiUtenteNomi(2000);
+}
+
+// [palacan-ultimi_ritocchi] true appena il nome dell'utente sul dispositivo e' pronto; false se non arriva entro massimoMs.
+async function attendiUtenteNomi(massimoMs) {
+  const fine = Date.now() + massimoMs;
+  while (!utenteCorrenteNomi()) {
+    if (Date.now() >= fine) return false;
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  return true;
+}
+
 export const sendContactRequest = async (targetUsername, token) => {
-  return fetchWithAuth('/contacts/request', token, {
+  if (await contattiPrivati()) {  // [palacan-m6d2] in busta sigillata
+    const esito = await chiediContatto(targetUsername, token);
+    if (esito && esito.contatto_creato) await creaChatDiretta(String(targetUsername).trim(), token).catch(() => null);
+    return esito;
+  }
+  const res = await fetchWithAuth('/contacts/request', token, {
     method: 'POST',
     body: JSON.stringify({
       username: targetUsername,
     }),
   });
+  // [palacan-m6a5d2b1] richiesta reciproca: contatto creato subito, la chat diretta la crea questa app
+  if (res && res.contatto_creato) {
+    await aggiungiContatto(targetUsername).catch(() => false);  // [palacan-m6d1] anche nella rubrica del dispositivo
+    await creaChatDiretta(targetUsername, token).catch(() => null);
+  }
+  return res;
 };
 
 // v1.2: aggiunto slash finale — GET /contacts/ è la route reale definita
 // nel router (prefix "/contacts" + path "/"). Senza slash finale il
 // browser riceve un redirect 307 che con header Authorization può dare
 // problemi di CORS su alcuni setup.
+// [palacan-m6d1] rubrica sul dispositivo: finche' il server la tiene, il dispositivo ricorda la sua; se il server non risponde
+// (rete, errore, e dal taglio M6d3 in poi) vale quella del dispositivo. Chi la usa (Dashboard, elenchi) non cambia.
 export const getContacts = async (token) => {
-  const res = await fetchWithAuth('/contacts/', token, {
-    method: 'GET',
-  });
+  // [palacan-m6d3] Free: la rubrica e' quella del dispositivo. Dal server si importa una volta sola (fino alla migrazione che la
+  // cancella); poi il server non viene piu' interpellato.
+  if (await contattiPrivati()) {
+    if (!(await rubricaImportata().catch(() => true))) {
+      try {
+        const dalServer = await fetchWithAuth('/contacts/', token, { method: 'GET' });
+        if (Array.isArray(dalServer)) await importaDalServer(dalServer.map(normalizeUser));
+        await segnaRubricaImportata();
+      } catch (errore) {
+        if (errore && [404, 410].includes(errore.status)) await segnaRubricaImportata().catch(() => false);
+      }
+    }
+    const locali = await contattiLocali().catch(() => null);
+    return (Array.isArray(locali) ? locali : []).map(normalizeUser);
+  }
+  let res;
+  try {
+    res = await fetchWithAuth('/contacts/', token, {
+      method: 'GET',
+    });
+  } catch (errore) {
+    const locali = await contattiLocali().catch(() => null);
+    if (locali === null) throw errore;
+    return locali.map(normalizeUser);
+  }
   const risposta = Array.isArray(res) ? res.map(normalizeUser) : [];  // [palacan-metadati-a4.3b] copia cifrata sul dispositivo
   specchia('contatti', risposta);
-  return risposta;
+  if (Array.isArray(res)) await ricordaDalServer(risposta).catch(() => false);
+  // [palacan-m6d2] piu' i contatti nati in busta, che il server non conosce
+  const soloQui = await contattiSoloLocali().catch(() => []);
+  return [...risposta, ...soloQui.filter((c) => !risposta.some((r) => r.username === c.username)).map(normalizeUser)];
 };
 
 // INVARIATA: stub storico, lasciato così com'è per non rompere chi la usa
@@ -1727,19 +2231,39 @@ export const sendFriendRequest = async (targetUsername, token) => {
 // v1.2: corretto endpoint da /contacts/requests/incoming (inesistente) a
 // /contacts/pending (reale, vedi routes/contacts.py::get_pending_requests).
 export const getIncomingContactRequests = async (token) => {
-  const res = await fetchWithAuth('/contacts/pending', token, {
-    method: 'GET',
-  });
-  return Array.isArray(res) ? res.map(normalizeContactRequest) : [];
+  // [palacan-m6d2] richieste arrivate in busta (sul dispositivo) piu' quelle che il server ha ancora (fino al taglio M6d3)
+  const privati = await contattiPrivati();
+  const locali = privati ? await richiesteRicevute().catch(() => []) : [];
+  if (privati) return locali.map(normalizeContactRequest);  // [palacan-m6d3] Free: solo quelle in busta, il server non le conosce
+  let res = [];
+  try {
+    res = await fetchWithAuth('/contacts/pending', token, {
+      method: 'GET',
+    });
+  } catch (errore) {
+    if (!privati) throw errore;
+  }
+  const dalServer = Array.isArray(res) ? res.map(normalizeContactRequest) : [];
+  return [...locali.map(normalizeContactRequest).filter((r) => !dalServer.some((s) => s.sender_username === r.sender_username)), ...dalServer];
 };
 
 // v1.2: corretto endpoint da /contacts/requests/sent (inesistente) a
 // /contacts/sent (reale, vedi routes/contacts.py::get_sent_requests).
 export const getSentContactRequests = async (token) => {
-  const res = await fetchWithAuth('/contacts/sent', token, {
-    method: 'GET',
-  });
-  return Array.isArray(res) ? res.map(normalizeContactRequest) : [];
+  // [palacan-m6d2] richieste mandate in busta (sul dispositivo) piu' quelle che il server ha ancora
+  const privati = await contattiPrivati();
+  const locali = privati ? await richiesteInviate().catch(() => []) : [];
+  if (privati) return locali.map(normalizeContactRequest);  // [palacan-m6d3]
+  let res = [];
+  try {
+    res = await fetchWithAuth('/contacts/sent', token, {
+      method: 'GET',
+    });
+  } catch (errore) {
+    if (!privati) throw errore;
+  }
+  const dalServer = Array.isArray(res) ? res.map(normalizeContactRequest) : [];
+  return [...locali.map(normalizeContactRequest).filter((r) => !dalServer.some((s) => s.receiver_username === r.receiver_username)), ...dalServer];
 };
 
 // v1.2: firma cambiata da (requestId, token) a (senderUsername, token).
@@ -1754,12 +2278,21 @@ export const getSentContactRequests = async (token) => {
 export const acceptContactRequest = async (senderUsername, token) => {
   const safeUsername = normalizeUsernameValue(senderUsername, 'senderUsername');
 
-  return fetchWithAuth('/contacts/accept', token, {
+  if ((await contattiPrivati()) && (await accettaRichiesta(safeUsername, token))) {  // [palacan-m6d2] richiesta arrivata in busta
+    const chat = await creaChatDiretta(safeUsername, token).catch(() => null);
+    return { message: 'Richiesta accettata', chat };
+  }
+  if (await contattiPrivati()) throw new Error('Richiesta non trovata');  // [palacan-m6d3] Free: niente richieste sul server
+  const res = await fetchWithAuth('/contacts/accept', token, {
     method: 'POST',
     body: JSON.stringify({
       username: safeUsername,
     }),
   });
+  await aggiungiContatto(safeUsername).catch(() => false);  // [palacan-m6d1] anche nella rubrica del dispositivo
+  // [palacan-m6a5d2b1] la chat diretta la crea l'app di chi accetta (chat aziendali: quella del server)
+  const chat = await creaChatDiretta(safeUsername, token).catch(() => null);
+  return { ...(res && typeof res === 'object' ? res : {}), chat };
 };
 
 // v1.2: stesso cambio di firma di acceptContactRequest, per coerenza con
@@ -1767,6 +2300,8 @@ export const acceptContactRequest = async (senderUsername, token) => {
 export const rejectContactRequest = async (senderUsername, token) => {
   const safeUsername = normalizeUsernameValue(senderUsername, 'senderUsername');
 
+  if ((await contattiPrivati()) && (await rifiutaRichiesta(safeUsername, token))) return { message: 'Richiesta rifiutata' };  // [palacan-m6d2]
+  if (await contattiPrivati()) return { message: 'Richiesta rifiutata' };  // [palacan-m6d3] Free: niente richieste sul server
   return fetchWithAuth('/contacts/reject', token, {
     method: 'POST',
     body: JSON.stringify({
@@ -1781,12 +2316,20 @@ export const rejectContactRequest = async (senderUsername, token) => {
 export const removeContact = async (username, token) => {
   const safeUsername = normalizeUsernameValue(username, 'username');
 
-  return fetchWithAuth('/contacts/remove', token, {
+  // [palacan-m6d2] contatto nato in busta: il server non lo conosce, si toglie solo dal dispositivo
+  const voce = await voceContatto(safeUsername).catch(() => null);
+  if ((voce && voce.origine === 'locale') || (await contattiPrivati())) {  // [palacan-m6d3] Free: la rubrica e' solo sul dispositivo
+    await togliContatto(safeUsername).catch(() => false);
+    return { message: 'Contatto rimosso' };
+  }
+  const res = await fetchWithAuth('/contacts/remove', token, {
     method: 'POST',
     body: JSON.stringify({
       username: safeUsername,
     }),
   });
+  await togliContatto(safeUsername).catch(() => false);  // [palacan-m6d1] anche dalla rubrica del dispositivo
+  return res;
 };
 
 /* ==========================================================================
@@ -1942,6 +2485,20 @@ export const bootstrapPeerSession = async ({
 // [palacan-nonletti] segna la stanza come letta fino a ora (conteggio reale dei non letti)
 export const markRoomRead = async (roomId, token) => {
   const safeRoomId = normalizeRoomId(roomId);
+  // [palacan-m6a5b] chat privata: "letto fino a" solo sul dispositivo (ultimo numero d'ordine dalla scheda, con il gettone)
+  const gettone = await gettonePrivata(safeRoomId);
+  if (gettone) {
+    let fino = null;
+    try {
+      const scheda = await conGettone(`/rooms/${encodeURIComponent(safeRoomId)}/scheda`, gettone, { method: 'GET' });
+      fino = numeroOrdine(scheda && scheda.ultimo_numero);
+    } catch (_) {
+      /* resta l'ultimo numero dell'elenco */
+    }
+    await segnaLetta(safeRoomId, fino).catch(() => false);
+    return { ok: true };
+  }
+  await segnaLetta(safeRoomId).catch(() => false);  // [palacan-m6a1] letto fino a: anche sul dispositivo (il server ancora, fino a M6a5)
   return fetchWithAuth(`/rooms/${encodeURIComponent(safeRoomId)}/read`, token, { method: 'POST' });
 };
 
@@ -1981,6 +2538,12 @@ export const sendReactionEvent = async (roomId, body, token) => {
 
 // [palacan-correzione-blocco-reazioni] periodi di blocco decisi dall'utente, anche conclusi (per il filtro sul dispositivo)
 export const getBlockPeriods = async (token) => {
+  if (await contattiPrivati()) {  // [palacan-m6e] dal dispositivo
+    await importaBlocchiUnaVolta(token);
+    const periodi = await periodiSulDispositivo();
+    specchia('periodi_blocco', periodi);
+    return periodi;
+  }
   const risposta = await fetchWithAuth('/users/block-periods', token);  // [palacan-metadati-a4.3b] copia cifrata sul dispositivo
   specchia('periodi_blocco', risposta);
   return risposta;
@@ -1997,7 +2560,7 @@ export const publishBustaKey = async (publicKey, token) => {
 // null se l'utente non ha (ancora) una busta o non si condividono stanze: si usa lo scambio di oggi
 export const getBustaKey = async (username, token) => {
   try {
-    const res = await fetchWithAuth(`/keys/${encodeURIComponent(username)}/busta`, token, { method: 'GET' });
+    const res = await leggiSenzaAccesso(`/keys/${encodeURIComponent(username)}/busta`, token, { method: 'GET' });  // [palacan-m6c]
     return res?.busta_key || null;
   } catch (_) {
     return null;
@@ -2011,6 +2574,22 @@ export const setRoomVerifier = async (roomId, verificatore, token) => {
     method: 'PUT',
     body: JSON.stringify({ verificatore }),
   });
+};
+
+// [palacan-m6a4] cambio del verificatore dopo un'uscita: con il gettone ATTUALE, senza accesso utente
+export const cambiaVerificatore = async (roomId, gettone, verificatore) => {
+  const safeRoomId = normalizeRoomId(roomId);
+  const risposta = await fetch(`${API_URL}/rooms/${encodeURIComponent(safeRoomId)}/verificatore/cambia`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Palacan-Room-Token': gettone },
+    body: JSON.stringify({ verificatore }),
+  });
+  if (!risposta.ok) {
+    const errore = new Error('Cambio del segreto di stanza non riuscito');
+    errore.status = risposta.status;
+    throw errore;
+  }
+  return risposta.json();
 };
 
 // [palacan-metadati-a4.2b] stato del gruppo cifrato: si legge e si scrive con il gettone di stanza, senza accesso utente
@@ -2061,6 +2640,30 @@ export const sendAvvisoRecapito = async (destinatario, chiave) => {
   return risposta.ok;
 };
 
+// [palacan-m6c] busta sigillata SENZA accesso utente: autorizzata dalla chiave di recapito del destinatario (il server ne
+// conosce solo l'impronta) e non sa chi la manda. true se il server l'ha presa (risponde sempre allo stesso modo).
+export const mandaBustaAnonima = async (destinatario, chiave, busta) => {
+  const risposta = await fetch(`${API_URL}/recapito/busta`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ destinatario, chiave, busta }),
+  });
+  if (!risposta.ok) return false;
+  try {
+    return await risposta.json();  // [palacan-m6c] { ok, ricevuta }
+  } catch (_) {
+    return { ok: true };
+  }
+};
+
+// [palacan-m6c] la busta anonima con questo numero e' stata elaborata dal destinatario? (senza accesso)
+export const leggiRicevuta = async (ricevuta) => {
+  const risposta = await fetch(`${API_URL}/recapito/ricevuta/${encodeURIComponent(ricevuta)}`, { method: 'GET' });
+  if (!risposta.ok) return false;
+  const dati = await risposta.json().catch(() => null);
+  return Boolean(dati && dati.confermata);
+};
+
 // [palacan-pq3] chiavi post-quantum (ML-KEM-768) dei dispositivi (backend: routes/pq_chiavi.py)
 export const uploadPqKeys = async ({ deviceId, una = [], riserva = null, sostituisci = false }, token) => fetchWithAuth('/keys/pq/upload', token, {
   method: 'POST',
@@ -2070,7 +2673,7 @@ export const uploadPqKeys = async ({ deviceId, una = [], riserva = null, sostitu
 export const getPqCount = async (deviceId, token) => fetchWithAuth('/keys/pq/count', token, { method: 'GET' }, { device_id: deviceId });
 
 export const claimPqKeys = async (username, token) => {
-  const res = await fetchWithAuth(`/keys/pq/claim/${encodeURIComponent(username)}`, token, { method: 'POST' });
+  const res = await leggiSenzaAccesso(`/keys/pq/claim/${encodeURIComponent(username)}`, token, { method: 'POST' });  // [palacan-m6c]
   return Array.isArray(res?.chiavi) ? res.chiavi : [];
 };
 
@@ -2080,12 +2683,12 @@ export const putPqFirma = async ({ deviceId, chiave, legameEd, legamePq }, token
   body: JSON.stringify({ device_id: deviceId, chiave, legame_ed: legameEd, legame_pq: legamePq }),
 });
 
-export const getPqFirma = async (username, impronta, token) => fetchWithAuth(
+export const getPqFirma = async (username, impronta, token) => leggiSenzaAccesso(  // [palacan-m6c]
   `/keys/pq/firma/${encodeURIComponent(username)}/${encodeURIComponent(impronta)}`, token, { method: 'GET' },
 );
 
 // [palacan-l4c2] chiave principale (ed25519 + ML-DSA-65) e firme dei dispositivi (L4c1)
-export const getChiavePrincipale = async (username, token) => fetchWithAuth(
+export const getChiavePrincipale = async (username, token) => leggiSenzaAccesso(  // [palacan-m6c]
   `/keys/principale/utente/${encodeURIComponent(username)}`, token, { method: 'GET' },
 );
 
@@ -2114,7 +2717,7 @@ export const publishBustaKeys = async (publicKey, publicKeyPq, token, firma = nu
 // [palacan-cl2f] { chiave (X25519), pq (ML-KEM-768 o null) } oppure null se l'utente non ha una busta.
 export const getBustaKeys = async (username, token) => {
   try {
-    const res = await fetchWithAuth(`/keys/${encodeURIComponent(username)}/busta`, token, { method: 'GET' });
+    const res = await leggiSenzaAccesso(`/keys/${encodeURIComponent(username)}/busta`, token, { method: 'GET' });  // [palacan-m6c]
     return res?.busta_key ? {
       chiave: res.busta_key,
       pq: res.busta_pq || null,
@@ -2125,3 +2728,27 @@ export const getBustaKeys = async (username, token) => {
     return null;
   }
 };
+
+// [palacan-ricerca_passphrase] Ricerca tra i propri contatti (per aggiungere qualcuno a un gruppo): come la ricerca delle persone, trova
+// solo il nome utente esatto, senza badare a maiuscole e minuscole e agli spazi ai lati. Niente nomi "simili".
+export const cercaTraIContatti = async (query, token) => {
+  const cercato = String(query ?? '').trim().toLowerCase();
+  if (!cercato) return [];
+  const contatti = await getContacts(token);
+  return (Array.isArray(contatti) ? contatti : [])
+    .filter((c) => String((c && c.username) || '').trim().toLowerCase() === cercato);
+};
+
+// [palacan-rinomina_gruppo] Creatore di un gruppo privato secondo lo stato firmato gia' verificato su questo dispositivo (null se non e'
+// ancora noto). Il server non lo sa (Blocco M): e' l'unico dato che decide chi puo' rinominare il gruppo.
+// Mai un'eccezione (si usa anche mentre si disegna il menu): id vuoto o non valido -> null.
+export const creatoreGruppoNoto = (roomId) => {
+  try {
+    const stato = statoConosciuto(normalizeRoomId(roomId));
+    return stato && typeof stato.creatore === 'string' && stato.creatore ? stato.creatore : null;
+  } catch (_) {
+    return null;
+  }
+};
+
+import { listeSulDispositivo, creaLista, rinominaLista, eliminaLista, aggiungiAllaLista, togliDallaLista, importaListeDalServer, listeImportate, segnaListeImportate } from './utils/listeLocali';  // [palacan-liste_locali]

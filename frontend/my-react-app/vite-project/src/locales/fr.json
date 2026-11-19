@@ -186,6 +186,11 @@
     "backup_only_numbers_error": "Ne peut pas être composée uniquement de chiffres.",
     "backup_repeated_char_error": "Ne peut pas être un seul caractère répété.",
     "backup_mismatch_error": "Les deux phrases secrètes ne correspondent pas.",
+    "backup_rule_not_only_numbers": "Pas uniquement des chiffres",
+    "backup_rule_not_repeated": "Pas un seul caractère répété",
+    "backup_rule_match": "Les deux phrases secrètes correspondent",
+    "backup_rule_tip": "Conseil : choisis une phrase de 4 à 5 mots facile à retenir pour toi mais difficile à deviner. C'est surtout la longueur qui compte : majuscules, chiffres et symboles sont facultatifs.",
+    "group_rename_only_creator": "Seule la personne qui a créé le groupe peut le renommer.",
     "backup_waiting": "Veuillez patienter...",
     "backup_save_button": "Enregistrer",
     "backup_recover_button": "Récupérer",
@@ -284,7 +289,14 @@
       "leave": "Quitter la conversation",
       "report": "Signaler",
       "block": "Bloquer",
-      "unblock": "Débloquer"
+      "unblock": "Débloquer",
+      "verify_identity": "Vérifier l'identité",
+      "delete_conversation": "Supprimer la conversation",
+      "delete_conversation_confirm": "Supprimer cette conversation ? Elle restera visible uniquement pour l'autre personne.",
+      "leave_confirm": "Veux-tu vraiment quitter ce groupe ?",
+      "panel_title": "Options de la conversation",
+      "contact_removed": "Contact supprimé",
+      "remove_contact_error": "Erreur lors de la suppression du contact"
     },
     "info_panel": {
       "title": "Infos sur la conversation",
@@ -359,7 +371,8 @@
       "delete_for_all": "Pour tout le monde",
       "cancel": "Annuler",
       "delete_aria": "Supprimer le message",
-      "delete_button": "Supprimer"
+      "delete_button": "Supprimer",
+      "retry": "Réessayer"
     },
     "list_item": {
       "default_room_name": "Conversation",
@@ -406,6 +419,7 @@
       "subtitle_with_room": "Invite quelqu'un dans",
       "subtitle_generic": "Invite quelqu'un dans cette conversation",
       "search_placeholder": "Rechercher un nom d'utilisateur…",
+      "exact_name_hint": "Saisis le nom d'utilisateur exact de l'un de tes contacts : la recherche ne propose pas de noms similaires.",
       "min_chars_hint": "Saisis au moins 2 caractères pour rechercher.",
       "searching": "Recherche…",
       "no_users_found": "Aucun utilisateur trouvé.",
@@ -453,6 +467,7 @@
       "accept_button": "Accepter",
       "reject_button": "Refuser",
       "search_placeholder": "Rechercher par nom d'utilisateur...",
+      "exact_name_hint": "Saisis le nom d'utilisateur exact : la recherche ne propose pas de noms similaires.",
       "find_people_label": "Trouver des personnes",
       "no_users_found": "Aucun utilisateur trouvé.",
       "sent_status": "Envoyée",
@@ -554,7 +569,10 @@
       "identity_changed_unlock": "Compris, débloquer",
       "identity_changed_blocked": "Envoi bloqué : vérifiez le numéro de sécurité et confirmez dans la bannière rouge.",
       "identity_changed_blocked_call": "Appel bloqué : vérifiez le numéro de sécurité et confirmez dans la bannière rouge.",
-      "unsigned_devices": "{{count}} appareils de {{peer}} ne sont pas signés par sa clé principale : ils ne recevront pas vos messages tant que {{peer}} ne les aura pas approuvés."
+      "unsigned_devices": "{{count}} appareils de {{peer}} ne sont pas signés par sa clé principale : ils ne recevront pas vos messages tant que {{peer}} ne les aura pas approuvés.",
+      "contacts_list_aria": "Mes contacts",
+      "all_lists": "Toutes",
+      "emoji_search": "Rechercher un emoji…"
     },
     "wrapper": {
       "not_authenticated": "Non authentifié",
@@ -596,6 +614,35 @@
       "loading": "Chargement...",
       "unblock_success": "Utilisateur débloqué",
       "unblock_error": "Erreur lors du déblocage"
+    },
+    "contacts_list": {
+      "title": "Mes contacts",
+      "empty": "Pas encore de contacts",
+      "remove": "Retirer",
+      "removed": "Contact supprimé",
+      "remove_error": "Erreur lors de la suppression du contact"
+    },
+    "call_screen": {
+      "close": "Fermer",
+      "no_calls": "Pas encore d'appels",
+      "incoming_video": "Appel vidéo entrant…",
+      "incoming_voice": "Appel entrant…",
+      "answer": "Répondre",
+      "calling": "Appel en cours…",
+      "in_call": "En appel",
+      "end_call": "Raccrocher",
+      "voice_call_aria": "Appeler",
+      "video_call_aria": "Appel vidéo"
+    },
+    "recovery_code_panel": {
+      "error": "Erreur lors de la génération du code",
+      "copied": "Copié",
+      "copy": "Copier le code"
+    },
+    "task_errors": {
+      "create": "Erreur lors de la création de la tâche",
+      "status": "Erreur lors de la mise à jour du statut",
+      "delete": "Erreur lors de la suppression de la tâche"
     }
   },
   "admin": {

@@ -5,7 +5,8 @@ for anyone who wants to check the code. Everything described here runs on the us
 repository. The server only stores and forwards data that is already encrypted.
 
 The formal proofs of the main properties, and the limits we know about, are in [`formale/README.md`](../formale/README.md).
-The overall design and what the server can see are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+The overall design and what the server can see are in [`ARCHITECTURE.md`](ARCHITECTURE.md); the attacks it is
+designed to resist and its limits are in [`THREAT_MODEL.md`](THREAT_MODEL.md).
 
 Note: identifiers in the code are mostly in Italian. Where it helps, this document gives the Italian name in brackets.
 
@@ -40,7 +41,10 @@ Each device (browser) has:
   (`src/utils/firmaPq.js`);
 - **ML-KEM-768 one-time prekeys** and one **reserve (fallback) prekey** (section 4);
 - an **envelope ("busta") key pair**: X25519 (non-extractable) and ML-KEM-768, used for sealed boxes (section 6);
-- a **device storage key**: AES-256-GCM, non-extractable, kept in IndexedDB (section 10).
+- a **device storage key**: AES-256-GCM, non-extractable, kept in IndexedDB (section 11).
+
+Each person also has a **delivery key** (32 random bytes), kept encrypted on the device and in the backup, used for
+anonymous delivery (section 7.5).
 
 The Ed25519 key of another device is learned **inside** Olm messages (an author attestation in the encrypted part),
 never only from the server.
@@ -52,9 +56,9 @@ only for signing) plus an ML-DSA-65 key (`src/utils/chiavePrincipale.js`).
 
 - It is published with a hybrid **self-signature** of `palacan-principale-v1|<user>|<ed25519>|<ML-DSA fingerprint>`.
 - It signs each of the person's devices: `palacan-firma-dispositivo-v1|<user>|<device id>|<curve25519 key>`.
-- Senders trust the person once (safety number, section 8) and then trust every device signed by that principal key.
+- Senders trust the person once (safety number, section 9) and then trust every device signed by that principal key.
   A device that is **not signed** is shown as such and **does not receive room keys**.
-- A new device gets the principal key from the encrypted backup (section 9) or is approved from an existing device
+- A new device gets the principal key from the encrypted backup (section 10) or is approved from an existing device
   by comparing a code.
 - The principal key never replaces itself silently. If it changes, contacts see an identity-change warning.
 
@@ -125,7 +129,11 @@ share, once it publishes them. The chat messages themselves use only symmetric c
 computers do not break in practice.
 
 **Missing keys.** A device that missed a room key (for example, because it was offline) asks the members of the chat
-for it. Forwarded keys travel in the same post-quantum envelope.
+for it. Forwarded keys travel in the same post-quantum envelope. A member forwards a room key it created itself only to
+members who were already in the chat when the key was created, so a newcomer never reads earlier messages this way.
+The server does not store when someone joined: it gives each member the **membership version** at which they joined
+(the counter that increases whenever someone joins or leaves), and each device records the membership version when it
+creates a room key. A key without a recorded version is never forwarded.
 
 ## 6. Sealed delivery of room keys (hiding the sender)
 
@@ -143,17 +151,103 @@ Sender, sender identity key and Olm content are **inside**: the server only sees
   `palacan-busta-v1|<user>|<X25519 key>|<ML-KEM key>`). If the sender has already seen the recipient's principal key,
   or the server delivers a valid one, the box is used **only** with a valid signature. Otherwise the room key goes the
   usual way (Olm to signed devices only), without hiding the sender.
-- **Group invitations.** The name of a private group in an invitation is sealed in the same way, so the server never
-  sees it.
+- **Group invitations.** Invitations to private groups, with the group's name and secret, are sealed in the same way
+  (section 7.4), so the server never sees them.
+- **Contact requests** of personal accounts and their answers are sealed boxes too (section 7.6).
 
-## 7. Calls
+## 7. Private chats and contacts of personal accounts
+
+For personal accounts the server does not keep chat memberships, contacts, requests or blocks. This section explains
+how the app works without them (`frontend/my-react-app/vite-project/src/utils/segretiStanze.js`,
+`frontend/my-react-app/vite-project/src/utils/statoGruppo.js`). Company chats are managed by the server, because their
+organisation is declared ([`ARCHITECTURE.md`](ARCHITECTURE.md), section 3.2).
+
+### 7.1 Chat secret, token and verifier
+
+Every private chat has a **secret** of 32 random bytes that only its members know. It travels inside the room keys
+(section 5) and inside sealed invitations (section 7.4), and it is stored encrypted on the device. From the secret the
+app derives, by itself:
+
+    token    = HMAC-SHA-256(secret, "palacan-accesso-v1")      (hex)
+    verifier = SHA-256(token in hex)                            (hex)
+
+The server stores only the **verifier**. A request that carries the token (header `X-Palacan-Room-Token`) is accepted
+for that chat if its hash matches the verifier: the server learns that "someone with the secret" is asking, not who.
+A device uses or shares a secret only once it is **confirmed**, that is, once its verifier matches the one the server
+accepted for the chat. If two members create a secret at the same time, the first one accepted wins.
+
+### 7.2 Group state
+
+The members of a private chat, its name and its creator are kept in a small **group state** that the server stores
+without being able to read it:
+
+- encrypted with AES-256-GCM, with a key derived from the chat secret (HKDF-SHA-256, info `palacan-stato-v1`) and
+  associated data `palacan-stato-v1:<chat id>`, so a state cannot be moved to another chat;
+- signed by the device of whoever changes it, over the canonical text of the state (keys in a fixed order): Ed25519,
+  plus the hybrid signature of section 3 (context `stato-gruppo`). The signing key must be the one published for the
+  author;
+- with a version that always grows.
+
+The rules are enforced by the app of every member, not by the server: only the creator renames the group or removes
+other members; anyone can leave; any member can add members; the creator never changes. The app sends room keys to
+the members listed in the latest valid state.
+
+### 7.3 Creating a chat
+
+The app of whoever creates a chat generates the secret and sends the server only the verifier: the server creates a
+chat with no name, no creator and no members. For a **one-to-one chat**, the app of the person who accepts a contact
+creates it, with a first state that contains both people, and the other person receives the invitation in a sealed
+box. Before creating a new one-to-one chat, the app looks for an existing one with the same person.
+
+### 7.4 Invitations
+
+An invitation to a private group is a sealed box (section 6) in the invitee's box, with the chat's identifier, its
+secret and its name. The server sees only the recipient of the box. When the invitee accepts, the app learns the
+secret and the name from the box and joins with the token.
+
+### 7.5 Anonymous channels and delivery
+
+- **Chat channel.** The live channel of a private chat (WebSocket) and its history are opened with the token alone,
+  without the user's login. On that channel the server forwards encrypted messages, reactions and deletions to
+  everyone connected with the token. When a device resets its sessions it announces it there, with its name encrypted
+  with the chat secret.
+- **Delivery key.** Each person has a delivery key (section 2.1). The server knows only its SHA-256. The key travels
+  inside room keys, so the members of a person's chats learn it. A delivery key declared by someone is accepted only
+  if the declarer is the creator of the room key, as verified by Olm, so nobody can pass off a key as someone else's.
+  When a person blocks someone, the key changes and is never put in room keys for a chat that includes a blocked
+  person.
+- **Anonymous delivery** (like Signal's "sealed sender"). A sealed box for someone whose delivery key we know is sent
+  without logging in: the server checks that the key matches the recipient's hash, stores the box for the recipient
+  and does not know the sender. After sending on a chat channel, the app tells the other members' devices that
+  something is new in the same anonymous way: the server learns "this person has something new", not who wrote or in
+  which chat. Without the delivery key, a box goes through the recipient's own channel, and the server still sees only
+  the recipient.
+
+### 7.6 Contacts, requests and blocks
+
+- The **address book**, the **contact requests** sent and received, the **blocks** and the **personal chat lists**
+  are stored encrypted on the device and in the encrypted backup
+  (`frontend/my-react-app/vite-project/src/utils/rubricaLocale.js`,
+  `frontend/my-react-app/vite-project/src/utils/richiesteContatto.js`,
+  `frontend/my-react-app/vite-project/src/utils/blocchiLocali.js`,
+  `frontend/my-react-app/vite-project/src/utils/listeLocali.js`).
+- A **contact request** is a sealed box that carries the requester's delivery key, so the answer can be delivered
+  anonymously. An "accepted" answer counts only if we had asked; two people who ask each other become contacts at
+  once.
+- An **invitation link** carries the inviter's delivery key after `#`, a part of the address that the browser never
+  sends to the server. The server only checks that the link is valid and marks it as used; the request then leaves
+  the device as a sealed box.
+- A **block** lives on the device: the app silently discards sealed boxes, requests and call signals from the blocked
+  person, and the block period is counted in message sequence numbers of the one-to-one chat.
+
+## 8. Calls
 
 Voice and video calls use WebRTC. The call signalling (offer, answer, ICE candidates) is encrypted end to end with
 the chat's Megolm key and authenticated, with replay protection and a validity of 5 minutes. The DTLS fingerprints
 travel encrypted, so the server cannot put itself in the middle of a call. Media is always relayed through a TURN
 server, so the other person never sees the user's IP address.
 
-## 8. Verifying contacts
+## 9. Verifying contacts
 
 - Device keys are trusted on first use (TOFU), per device. If a contact's key changes, the app shows a warning.
 - The **safety number** and the **QR code** (version 2) are computed from the two people's principal keys. Comparing
@@ -161,7 +255,7 @@ server, so the other person never sees the user's IP address.
 - Towards a contact the user has verified, messages and calls are **blocked** if a key appears that was never seen
   before.
 
-## 9. Key backup
+## 10. Key backup
 
 The Olm account, the Megolm room keys, the ML-DSA seed and the principal key can be saved in an encrypted backup on
 the server:
@@ -173,7 +267,7 @@ the server:
 A new device can restore everything from the backup. Without a backup, it must be approved from an existing device
 (section 2.2).
 
-## 10. Storage on the device
+## 11. Storage on the device
 
 - On first start the browser creates a 256-bit AES-GCM **device key** that is **non-extractable**, so not even the
   app's own code can read it, and keeps it in IndexedDB.
@@ -185,7 +279,7 @@ A new device can restore everything from the backup. Without a backup, it must b
 This protects against someone reading the browser's files and against other websites. It does not protect against
 malware that controls the computer while the user is logged in.
 
-## 11. Formal verification
+## 12. Formal verification
 
 - **ProVerif** (symbolic model): the post-quantum envelope against "harvest now, decrypt later", the hybrid signature,
   the Megolm and Olm ratchets, and the renewal of post-quantum prekeys after theft of a device's state.
@@ -195,7 +289,7 @@ malware that controls the computer while the user is logged in.
 Results, exact claims and limits: [`formale/README.md`](../formale/README.md). How to rerun everything:
 [`VERIFICATION.md`](VERIFICATION.md).
 
-## 12. Known limits
+## 13. Known limits
 
 - **Trust on first use.** Keys are learned the first time they are seen, as in Signal and Matrix. An attacker who
   already has a quantum computer when the keys are first learned is not covered, as with every hybrid protocol today.
@@ -206,4 +300,7 @@ Results, exact claims and limits: [`formale/README.md`](../formale/README.md). H
   or publish new ones signed with the stolen signing keys until the device is removed.
 - **Signed envelope keys.** If the sender has never seen the recipient's principal key and the server does not
   deliver it, the envelope key is used without a signature (trust on first use).
-- **Metadata.** See [`ARCHITECTURE.md`](ARCHITECTURE.md), section "What the server can see".
+- **Group rules are enforced by the members' apps** (section 7.2). A modified app can break them on its own screen,
+  but the other members reject a group state that is not validly signed or whose version goes backwards.
+- **Metadata.** See [`ARCHITECTURE.md`](ARCHITECTURE.md), section 3.4 ("What the server can still see"), and
+  [`THREAT_MODEL.md`](THREAT_MODEL.md).

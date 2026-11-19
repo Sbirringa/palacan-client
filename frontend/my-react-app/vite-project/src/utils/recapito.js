@@ -174,6 +174,25 @@ export function avvisaStanza(roomId) {
   return mandati;
 }
 
+// [palacan-m6d2b] La nostra chiave di recapito vale sul server solo dopo che ne abbiamo pubblicato l'impronta: prima, le buste
+// anonime mandate con quella chiave si perderebbero (il server risponde sempre "ok" e non dice se la chiave e' giusta).
+export function recapitoPubblicato() {
+  return Boolean(utente && mia && pubblicata);
+}
+
+// [palacan-m6d2] Chiave di recapito dentro una busta di contatto: il mittente e' gia' verificato (chiave d'identita' pubblicata),
+// quindi la chiave e' sua. Serve a rispondergli senza dire al server chi risponde. Mai da (o verso) un bloccato.
+export function imparaRecapitoDaContatto(nome, chiave) {
+  const chi = nomeNormale(nome);
+  const k = String(chiave || '').trim().toLowerCase();
+  if (!utente || !chi || !FORMA.test(k) || chi === nomeNormale(utente)) return false;
+  if (Array.from(bloccati.values()).some((b) => nomeNormale(b) === chi)) return false;
+  if (note.get(chi) === k) return true;
+  note.set(chi, k);
+  salvaDato(utente, 'recapito_contatti', Object.fromEntries(note)).catch(() => {});
+  return true;
+}
+
 export function dimenticaRecapito() {
   utente = null;
   mia = null;
@@ -184,4 +203,13 @@ export function dimenticaRecapito() {
   bloccati.clear();
   generazione = 0;
   stanzeAggiornate = {};
+}
+
+// [palacan-m6c] chiave di recapito conosciuta di un altro utente (imparata dalle sue chiavi di stanza), o null: serve a
+// mandargli una busta sigillata senza dire al server chi la manda (utils/consegnaAnonima.js). Mai verso un bloccato.
+export function chiaveRecapitoDi(nome) {
+  const chi = nomeNormale(nome);
+  if (!utente || !chi || chi === nomeNormale(utente)) return null;
+  if (Array.from(bloccati.values()).some((b) => nomeNormale(b) === chi)) return null;
+  return note.get(chi) || null;
 }

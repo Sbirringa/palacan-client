@@ -26,11 +26,19 @@ import { nomeLocale } from '../utils/nomiStanze';  // [palacan-correzioni-prove]
 import { invitaConNome, apriNomiInviti } from '../utils/nomiInviti';  // [palacan-metadati-a3.2b2]
 import { ruotaRecapito, segnaSbloccato } from '../utils/recapito';  // [palacan-metadati-a4.4c3]
 import { leggiLocale, salvaLocale } from '../utils/datiLocaliCifrati';  // [palacan-9a2]
+import { invioMandaMessaggio, schermoTouch, adattaAltezza } from '../utils/campoScrittura';  // [palacan-campo_scrittura]
 
 // [palacan-correzioni-prove] nome da mostrare: per un gruppo privato quello piu' recente conosciuto dal dispositivo
 function nomeMostratoStanza(stanza) {
   if (!stanza) return '';
   return (eGruppoPrivato(stanza) && nomeLocale(stanza.id)) || stanza.name || '';
+}
+
+// [palacan-rinomina_gruppo] Rinominare un gruppo privato: solo il creatore, secondo lo stato firmato del gruppo (il server non sa chi l'ha
+// creato). Stanze aziendali: decide il server, come prima.
+function puoRinominare(stanza, io) {
+  if (!stanza || !eGruppoPrivato(stanza)) return true;
+  return Boolean(io) && apiService.creatoreGruppoNoto(stanza.id) === io;
 }
 
 const T = {
@@ -341,7 +349,7 @@ const CallHistoryScreen = ({ open, onClose, loadCallHistory }) => {
           type="button"
           onClick={onClose}
           className="rounded-xl p-2 text-[#5C6D6F] transition-colors duration-150 hover:bg-white/50"
-          aria-label="Chiudi"
+          aria-label={i18n.t('dashboard.call_screen.close')}
         >
           <ChevronLeft size={20} />
         </button>
@@ -356,7 +364,7 @@ const CallHistoryScreen = ({ open, onClose, loadCallHistory }) => {
         ) : entries.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
             <History size={32} className="text-[#8CA0A2]" />
-            <p className="text-sm text-[#5C6D6F]">Nessuna chiamata ancora</p>
+            <p className="text-sm text-[#5C6D6F]">{i18n.t('dashboard.call_screen.no_calls')}</p>
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -560,7 +568,7 @@ const CallOverlay = ({ callManager }) => {
               {incomingCall.isVideo ? <Video size={24} className="text-white" /> : <Phone size={24} className="text-white" />}
             </div>
             <p className="mb-1 text-lg font-semibold text-[#122023]">{incomingCall.fromUsername}</p>
-            <p className="mb-6 text-sm text-[#5C6D6F]">{incomingCall.isVideo ? 'Videochiamata in arrivo…' : 'Chiamata in arrivo…'}</p>
+            <p className="mb-6 text-sm text-[#5C6D6F]">{incomingCall.isVideo ? i18n.t('dashboard.call_screen.incoming_video') : i18n.t('dashboard.call_screen.incoming_voice')}</p>
             <div className="flex justify-center gap-4">
               <button
                 type="button"
@@ -574,7 +582,7 @@ const CallOverlay = ({ callManager }) => {
                 type="button"
                 onClick={acceptCall}
                 className="flex h-14 w-14 items-center justify-center rounded-full bg-[#14B8A6] text-white transition-opacity duration-150 hover:opacity-90"
-                aria-label="Rispondi"
+                aria-label={i18n.t('dashboard.call_screen.answer')}
               >
                 <Phone size={22} />
               </button>
@@ -599,7 +607,7 @@ const CallOverlay = ({ callManager }) => {
         <div className="fixed left-1/2 top-3 z-[300] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#14B8A6]/25 bg-white px-2.5 py-1.5 shadow-lg sm:gap-3 sm:px-4 sm:py-2">
           <span className="hidden h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#14B8A6] sm:block" />
           <span className="hidden shrink-0 text-sm font-medium text-[#122023] sm:inline">
-            {callState === 'calling' ? 'Chiamata in corso…' : 'In chiamata'}
+            {callState === 'calling' ? i18n.t('dashboard.call_screen.calling') : i18n.t('dashboard.call_screen.in_call')}
           </span>
           {speakerSupported && (
             <button
@@ -625,7 +633,7 @@ const CallOverlay = ({ callManager }) => {
             type="button"
             onClick={endCall}
             className="shrink-0 rounded-full bg-[#C2410C] p-2 text-white transition-opacity duration-150 hover:opacity-90 sm:p-3"
-            aria-label="Chiudi chiamata"
+            aria-label={i18n.t('dashboard.call_screen.end_call')}
           >
             <PhoneOff size={18} className="sm:hidden" />
             <PhoneOff size={22} className="hidden sm:block" />
@@ -775,7 +783,7 @@ function RecoveryCodeModal({ authToken, onClose, showToast }) {
       const res = await apiService.generateRecoveryCode(password, authToken);
       setGeneratedCode(res.recovery_code);
     } catch (err) {
-      setError(err?.message || 'Errore durante la generazione del codice');
+      setError(err?.message || i18n.t('dashboard.recovery_code_panel.error'));
     } finally {
       setLoading(false);
     }
@@ -879,7 +887,7 @@ function RecoveryCodeModal({ authToken, onClose, showToast }) {
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border ${T.border} px-4 py-2.5 text-sm font-medium ${T.text} transition-colors duration-150 hover:bg-white/5`}
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                <span>{copied ? 'Copiato' : 'Copia codice'}</span>
+                <span>{copied ? i18n.t('dashboard.recovery_code_panel.copied') : i18n.t('dashboard.recovery_code_panel.copy')}</span>
               </button>
 
               <div className={`flex items-start gap-2.5 rounded-xl border ${T.dangerSoftBorder ?? T.border} ${T.dangerSoftBg ?? T.elevated} px-4 py-3 text-xs ${T.danger}`}>
@@ -956,7 +964,7 @@ function TaskPanel({
       setAssignedToUserId('');
       showToast && showToast('Task creato');
     } catch (err) {
-      showToast && showToast(err?.message || 'Errore creazione task', 'error');
+      showToast && showToast(err?.message || i18n.t('dashboard.task_errors.create'), 'error');
     } finally {
       setCreating(false);
     }
@@ -967,7 +975,7 @@ function TaskPanel({
     try {
       await onToggleStatus(task);
     } catch (err) {
-      showToast && showToast(err?.message || 'Errore aggiornamento stato', 'error');
+      showToast && showToast(err?.message || i18n.t('dashboard.task_errors.status'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -979,7 +987,7 @@ function TaskPanel({
       await onDeleteTask(task);
       showToast && showToast('Task eliminato');
     } catch (err) {
-      showToast && showToast(err?.message || 'Errore eliminazione task', 'error');
+      showToast && showToast(err?.message || i18n.t('dashboard.task_errors.delete'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -1258,7 +1266,7 @@ function BlockedUsersPanel({ authToken, onClose, onUnblocked, showToast }) {
     if (unblockingId) return;
     setUnblockingId(userId);
     try {
-      await apiService.unblockUser(userId, authToken);
+      await apiService.unblockUser(userId, authToken, users.find((u) => u.id === userId) || null);  // [palacan-m6e]
       segnaSbloccato(userId);  // [palacan-metadati-a4.4c3]
       window.dispatchEvent(new CustomEvent('palacan:blocchi-cambiati'));  // [palacan-metadati-3.4d-blocco]
       setUsers((prev) => prev.filter((u) => u.id !== userId));
@@ -1575,9 +1583,9 @@ function ConversationInfoPanel({ room, authToken, currentUsername, onClose, onAd
   );
 }
 
-function RenamePanel({ room, authToken, onClose, onSuccess, showToast }) {
+function RenamePanel({ room, authToken, currentUsername, onClose, onSuccess, showToast }) {  // [palacan-rinomina_gruppo] currentUsername
   const { t } = useTranslation();
-  const [value, setValue] = useState(room?.name || '');
+  const [value, setValue] = useState(nomeMostratoStanza(room));  // [palacan-rinomina_gruppo] il nome che si vede (gruppo privato: dal dispositivo)
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -1586,9 +1594,11 @@ function RenamePanel({ room, authToken, onClose, onSuccess, showToast }) {
     setLoading(true);
     try {
       if (typeof apiService.renameRoom !== 'function') throw new Error(t('dashboard.rename_panel.error_endpoint_unavailable'));
-      // [palacan-metadati-a3.2a] gruppo privato: al server solo il controllo del permesso, il nome nuovo sul dispositivo
+      // [palacan-rinomina_gruppo] gruppo privato: il server non sa chi l'ha creato (Blocco M), quindi non gli si chiede il permesso:
+      // decide lo stato firmato del gruppo (solo il creatore). Il nome nuovo resta sul dispositivo e va ai membri cifrato.
       const privato = eGruppoPrivato(room);
-      await apiService.renameRoom(room.id, privato ? ' ' : value.trim(), authToken);
+      if (privato && apiService.creatoreGruppoNoto(room.id) !== currentUsername) throw new Error(t('account.group_rename_only_creator'));
+      if (!privato) await apiService.renameRoom(room.id, value.trim(), authToken);
       if (privato) imparaNomeStanza(room.id, value.trim());
       if (privato) window.dispatchEvent(new CustomEvent('palacan:rinomina-gruppo', { detail: { roomId: room.id, nome: value.trim() } }));  // [palacan-metadati-a3.2b1]
       showToast(t('dashboard.rename_panel.success'));
@@ -2126,7 +2136,7 @@ const ChatBubble = ({ msg, isDirect, onDelete, onHideForMe, onReply, selectionMo
                       width={270}
                       height={330}
                       previewConfig={{ showPreview: false }}
-                      searchPlaceholder="Cerca emoji..."
+                      searchPlaceholder={i18n.t('dashboard.chat_layout.emoji_search')}
                       skinTonesDisabled
                     />
                   ) : (
@@ -2658,6 +2668,9 @@ const AddFriendPanel = ({ roomId, roomName, onClose, onSearch, onInvite, showToa
         />
         {searching && <Loader2 size={14} className={`${T.textFaint} animate-spin shrink-0`} />}
       </div>
+      <p className={`-mt-2 mb-4 px-1 text-[11px] leading-snug ${T.textFaint}`}>
+        {t('dashboard.add_friend_panel.exact_name_hint')}{/* [palacan-ricerca_passphrase] */}
+      </p>
 
       {query.trim().length < 2 ? (
         <p className={`py-6 text-center text-sm ${T.textFaint}`}>
@@ -2978,6 +2991,9 @@ const IncomingContactRequestsPanel = ({ requests, onClose, onAccept, onReject, o
         />
         {searching && <Loader2 size={14} className={`${T.textFaint} animate-spin shrink-0`} />}
       </div>
+      <p className={`-mt-2 mb-4 px-1 text-[11px] leading-snug ${T.textFaint}`}>
+        {t('dashboard.contact_requests.exact_name_hint')}{/* [palacan-ricerca_passphrase] */}
+      </p>
       {query.trim().length >= 2 && (
         <div className="space-y-2">
           {searching ? (
@@ -3096,6 +3112,8 @@ const ChatLayout = ({
   const [showComposerEmojiPicker, setShowComposerEmojiPicker] = useState(false);
   const composerEmojiPickerRef = useRef(null);
   const composerInputRef = useRef(null); // [palacan-messaggi]
+  // [palacan-campo_scrittura] il campo cresce con il testo (fino a circa 6 righe), poi scorre al suo interno; torna a una riga dopo l'invio
+  useEffect(() => { adattaAltezza(composerInputRef.current); }, [msgInput]);
 
   useEffect(() => {
     if (!showComposerEmojiPicker) return undefined;
@@ -3158,11 +3176,8 @@ const ChatLayout = ({
   const handleSearchOwnContacts = useCallback(async (query) => {
     if (!authToken) return [];
     try {
-      const contacts = await apiService.getContacts(authToken);
-      const q = query.trim().toLowerCase();
-      return (Array.isArray(contacts) ? contacts : []).filter((c) =>
-        (c.username || '').toLowerCase().includes(q)
-      );
+      // [palacan-ricerca_passphrase] solo il nome esatto (maiuscole a parte), come la ricerca delle persone: niente nomi simili
+      return await apiService.cercaTraIContatti(query, authToken);
     } catch (e) {
       console.error('Errore ricerca contatti:', e);
       return [];
@@ -3311,7 +3326,7 @@ const ChatLayout = ({
     if (!callTargetUser?.id) return;
     if (isCallTargetBlocked) {
       try {
-        await apiService.unblockUser(callTargetUser.id, authToken);
+        await apiService.unblockUser(callTargetUser.id, authToken, callTargetUser);  // [palacan-m6e]
         segnaSbloccato(callTargetUser.id);  // [palacan-metadati-a4.4c3]
         window.dispatchEvent(new CustomEvent('palacan:blocchi-cambiati'));  // [palacan-metadati-3.4d-blocco]
         setBlockedUserIds((prev) => {
@@ -3343,7 +3358,7 @@ const ChatLayout = ({
   const confirmBlockUser = useCallback(async () => {
     if (!callTargetUser?.id) return;
     try {
-      await apiService.blockUser(callTargetUser.id, authToken);
+      await apiService.blockUser(callTargetUser.id, authToken, callTargetUser);  // [palacan-m6e] il blocco resta sul dispositivo
       ruotaRecapito(authToken, callTargetUser).catch(() => {});  // [palacan-metadati-a4.4c3] chiave di recapito nuova
       window.dispatchEvent(new CustomEvent('palacan:blocchi-cambiati'));  // [palacan-metadati-3.4d-blocco]
       setBlockedUserIds((prev) => new Set(prev).add(callTargetUser.id));
@@ -3985,7 +4000,7 @@ const ChatLayout = ({
               !activeListFilter ? 'bg-[linear-gradient(135deg,#14B8A6_0%,#7F77DD_100%)] text-[#0B0C11]' : `${T.surface} ${T.textFaint} hover:bg-white/5`
             }`}
           >
-            Tutte
+            {t('dashboard.chat_layout.all_lists')}
           </button>
           {customLists.map((list) => {
             const isActiveList = activeListFilter === list.id;
@@ -4137,7 +4152,7 @@ const ChatLayout = ({
                     callManager?.startCall(currentRoom.id, callTargetUser.id);
                   }}
                   className="flex items-center justify-center rounded-full bg-[linear-gradient(135deg,#1DCDB0_0%,#0D9488_100%)] p-2.5 text-white shadow-[0_4px_12px_-2px_rgba(13,148,136,0.4)] transition-all duration-150 hover:shadow-[0_6px_16px_-2px_rgba(13,148,136,0.5)] hover:scale-105 active:scale-95"
-                  aria-label="Chiamata"
+                  aria-label={i18n.t('dashboard.call_screen.voice_call_aria')}
                 >
                   <Phone size={16} />
                 </button>
@@ -4156,7 +4171,7 @@ const ChatLayout = ({
                     callManager?.startCall(currentRoom.id, callTargetUser.id, true);
                   }}
                   className="flex items-center justify-center rounded-full bg-[linear-gradient(135deg,#9089E8_0%,#6C5FD6_100%)] p-2.5 text-white shadow-[0_4px_12px_-2px_rgba(108,95,214,0.4)] transition-all duration-150 hover:shadow-[0_6px_16px_-2px_rgba(108,95,214,0.5)] hover:scale-105 active:scale-95"
-                  aria-label="Videochiamata"
+                  aria-label={i18n.t('dashboard.call_screen.video_call_aria')}
                 >
                   <Video size={16} />
                 </button>
@@ -4178,7 +4193,7 @@ const ChatLayout = ({
                 onAddFriend={isCurrentRoomDirect ? undefined : () => setShowAddFriendPanel(true)}
                 onVerifyIdentity={isCurrentRoomDirect ? () => setSafetyNumberPanelOpen(true) : undefined}
                 onInfo={() => setShowInfoPanel(true)}
-                onRename={() => setShowRenamePanel(true)}
+                onRename={puoRinominare(currentRoom, currentUsername) ? () => setShowRenamePanel(true) : undefined}  /* [palacan-rinomina_gruppo] */
                 onOpenTasks={isEnterprise ? () => setShowTaskPanel(true) : undefined}
                 onOpenAutoDelete={!isEnterprise ? () => setShowAutoDeletePanel(true) : undefined}
                 onToggleMute={handleToggleMuteNotifications}
@@ -4366,8 +4381,9 @@ const ChatLayout = ({
                     <div className="flex shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#14B8A6_0%,#7F77DD_100%)] p-1.5" aria-hidden="true">
                       <Lock size={11} className="text-white" />
                     </div>
-                    <input
+                    <textarea
                       ref={composerInputRef} // [palacan-messaggi]
+                      rows={1} /* [palacan-campo_scrittura] cresce con il testo */
                       autoComplete="off"
                       disabled={isCallTargetBlocked}
                       value={msgInput}
@@ -4384,10 +4400,16 @@ const ChatLayout = ({
                           });
                         }
                       }}
+                      onKeyDown={(e) => {
+                        // [palacan-campo_scrittura] Invio manda (tranne sui telefoni), Maiusc+Invio va a capo
+                        if (!invioMandaMessaggio(e, schermoTouch())) return;
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit?.();
+                      }}
                       onFocus={() => window.scrollTo(0, 0)}
                       onBlur={() => window.scrollTo(0, 0)}
                       placeholder={t('dashboard.chat_layout.message_placeholder')}
-                      className={`w-full border-none bg-transparent py-1.5 text-sm ${T.text} outline-none placeholder:${T.textFaint}`}
+                      className={`block w-full resize-none border-none bg-transparent py-1.5 text-sm leading-5 ${T.text} outline-none placeholder:${T.textFaint}`}
                       autoFocus
                     />
                     <div className="relative shrink-0" ref={composerEmojiPickerRef}>
@@ -4406,7 +4428,7 @@ const ChatLayout = ({
                             width={280}
                             height={340}
                             previewConfig={{ showPreview: false }}
-                            searchPlaceholder="Cerca emoji..."
+                            searchPlaceholder={i18n.t('dashboard.chat_layout.emoji_search')}
                             skinTonesDisabled
                           />
                         </div>
@@ -4587,7 +4609,7 @@ const ChatLayout = ({
             currentUsername={currentUsername}
             onClose={() => setShowInfoPanel(false)}
             onAddFriend={isCurrentRoomDirect ? undefined : () => { setShowInfoPanel(false); setShowAddFriendPanel(true); }}
-            onRename={() => { setShowInfoPanel(false); setShowRenamePanel(true); }}
+            onRename={puoRinominare(currentRoom, currentUsername) ? () => { setShowInfoPanel(false); setShowRenamePanel(true); } : undefined}
             onLeave={handleLeaveRoom}
             showToast={showToast}
           />
@@ -4622,6 +4644,7 @@ const ChatLayout = ({
           <RenamePanel
             room={currentRoom}
             authToken={authToken}
+            currentUsername={currentUsername}  /* [palacan-rinomina_gruppo] */
             onClose={() => setShowRenamePanel(false)}
             onSuccess={() => {}}
             showToast={showToast}
@@ -4808,6 +4831,10 @@ export default function Dashboard({
 
   useEffect(() => {
     refreshInvites();
+    // [palacan-m6a5d2a] invito arrivato in busta (anche senza invito del server): la lista si aggiorna subito
+    const aggiorna = () => { refreshInvites(); };
+    window.addEventListener('palacan:inviti-cambiati', aggiorna);
+    return () => window.removeEventListener('palacan:inviti-cambiati', aggiorna);
   }, [refreshInvites]);
   const [pendingContactRequests, setPendingContactRequests] = useState([]);
   const [showContactRequestsPanel, setShowContactRequestsPanel] = useState(false);
@@ -4824,13 +4851,14 @@ export default function Dashboard({
     refreshContactRequests();
   }, [refreshContactRequests]);
   const handleAcceptContactRequest = useCallback(async (request) => {
-    await apiService.acceptContactRequest(request.sender_username, authToken);
+    const esitoAccetta = await apiService.acceptContactRequest(request.sender_username, authToken);
+    const creata = esitoAccetta && esitoAccetta.chat ? esitoAccetta.chat : null;  // [palacan-m6a5d2b1] chat creata dall'app
     setPendingContactRequests((prev) => prev.filter((r) => r.id !== request.id));
     await refreshRooms();
     // [palacan-pannelli-chiusura] si apre subito la chat con la persona appena accettata (la crea il server all'accettazione)
     try {
       const stanze = await apiService.getRooms(authToken);
-      const diretta = (Array.isArray(stanze) ? stanze : []).find((x) => x?.room_kind === 'direct' && (x?.participant_usernames || x?.participantUsernames || []).includes(request.sender_username));
+      const diretta = (Array.isArray(stanze) ? stanze : []).find((x) => (creata && String(x?.id) === String(creata.id)) || (x?.room_kind === 'direct' && (x?.participant_usernames || x?.participantUsernames || []).includes(request.sender_username))) || creata;
       if (diretta && typeof onSelectChat === 'function') await onSelectChat(diretta);
     } catch (_) { /* la chat resta comunque nell'elenco */ }
   }, [authToken]);

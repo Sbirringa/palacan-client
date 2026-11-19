@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { BRAND, SPETTRO, FONT, FONT_IMPORT, PalacanIcon } from './palacanBrand';
+import { statoPassphrase } from '../utils/regolePassphrase';  // [palacan-ricerca_passphrase]
 
 // ============================================================
 // FINESTRA DELLA PASSPHRASE DEL BACKUP — identita' PALACAN.
@@ -146,6 +147,22 @@ export default function BackupPinPrompt({
                   placeholder={t('account.backup_confirm_passphrase_placeholder')}
                   className="pb-campo w-full rounded-2xl px-4 py-3.5 text-[15px] transition-[box-shadow,background] duration-200"
                 />
+              )}
+              {isCreate && (
+                <ul className="space-y-1.5 px-1 pt-1" aria-live="polite">
+                  {/* [palacan-ricerca_passphrase] le regole si spuntano mentre scrivi, come per la password; solo in creazione */}
+                  {statoPassphrase(passphrase, confirmPassphrase).map((r) => (
+                    <li key={r.id} className="flex items-center gap-2 text-[13px]" style={{ color: r.ok ? '#86EFAC' : 'rgba(243,241,236,0.55)' }}>
+                      <span aria-hidden="true" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px]" style={{ boxShadow: `inset 0 0 0 1px ${r.ok ? 'rgba(134,239,172,0.6)' : 'rgba(243,241,236,0.25)'}` }}>
+                        {r.ok ? '✓' : '✕'}
+                      </span>
+                      <span>{t(r.labelKey, r.params)}</span>
+                    </li>
+                  ))}
+                  <li className="pt-1 text-[12px] leading-snug" style={{ color: 'rgba(243,241,236,0.5)' }}>
+                    {t('account.backup_rule_tip')}
+                  </li>
+                </ul>
               )}
               {errore && (
                 <p className="rounded-2xl px-4 py-2.5 text-sm" style={{ background: 'rgba(255,120,120,0.07)', color: '#F4B3B3', boxShadow: 'inset 0 0 0 1px rgba(255,120,120,0.22)' }}>

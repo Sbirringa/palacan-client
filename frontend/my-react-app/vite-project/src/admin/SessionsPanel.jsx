@@ -165,14 +165,9 @@ export default function SessionsPanel({ authToken, showToast, preselectedUserId 
                   >
                     <div className="min-w-0">
                       <p className={`text-sm ${T.text}`}>
-                        {s.ip || t('admin.sessions_panel.unknown_ip')}{' '}
-                        <span className={`text-xs ${T.textFaint}`}>· {s.user_agent || t('admin.sessions_panel.unknown_device')}</span>
+                        {s.device_label || s.deviceLabel || t('admin.sessions_panel.unknown_device')}
                       </p>
-                      <p className={`text-[11px] ${T.textFaint}`}>
-                        {t('admin.sessions_panel.access_prefix')} {s.issued_at ? new Date(s.issued_at).toLocaleString('it-IT') : '—'}
-                        {' · '}
-                        {t('admin.sessions_panel.last_activity_prefix')} {s.last_seen_at ? new Date(s.last_seen_at).toLocaleString('it-IT') : '—'}
-                      </p>
+                      {/* [palacan-m3c] niente IP, browser ne' orari: il server non li conserva piu' (M2) */}
                     </div>
                     {s.is_active ? (
                       <button

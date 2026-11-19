@@ -34,6 +34,14 @@ export const MAX_UNA_LOCALI = 300;
 // partite verso un dispositivo spento), poi si cancellano: un furto smette di servire dopo al massimo la loro somma.
 export const VITA_UNA_MS = 7 * 24 * 3600 * 1000;
 export const CONSERVA_UNA_MS = 30 * 24 * 3600 * 1000;
+// [palacan-m5b] La data firmata e pubblicata con ogni chiave e' solo la SETTIMANA di creazione (multiplo di 7 giorni dal
+// 1 gennaio 1970): il server non sa quando il dispositivo era acceso. L'ora esatta resta solo qui, nell'archivio cifrato
+// dei semi, e serve ai rinnovi (VITA_UNA_MS, VITA_RISERVA_MS).
+export const SETTIMANA_MS = 7 * 24 * 3600 * 1000;
+export function settimanaDi(ms) {
+  const n = Math.trunc(Number(ms) || 0);
+  return n - (((n % SETTIMANA_MS) + SETTIMANA_MS) % SETTIMANA_MS);
+}
 const archivio = (io) => `palacan_pq_semi_${String(io || '').trim()}`;
 const etichetta = (io) => `palacan-pq-semi:${String(io || '').trim()}`;
 export const CHIAVE_ARCHIVIO_PQ = archivio;
@@ -64,7 +72,7 @@ function inEsclusiva(io, fn) {
 }
 
 async function leggiArchivio(io) {
-  const vuoto = { una: {}, riserve: {}, riservaAttuale: null, ibride: null, ibrideV2: null, rinnovoUna: null, datate: false };  // [palacan-cl2h] datate  // [palacan-pq5d] ibride [palacan-pq7c] ibrideV2 [palacan-cl2c] rinnovoUna
+  const vuoto = { una: {}, riserve: {}, riservaAttuale: null, ibride: null, ibrideV2: null, rinnovoUna: null, datate: false, settimanali: false };  // [palacan-cl2h] datate  // [palacan-pq5d] ibride [palacan-pq7c] ibrideV2 [palacan-cl2c] rinnovoUna [palacan-m5b] settimanali
   let grezzo = null;
   try {
     grezzo = localStorage.getItem(archivio(io));
@@ -82,6 +90,7 @@ async function leggiArchivio(io) {
     ibrideV2: dati ? dati.ibrideV2 || null : null,  // [palacan-pq7c] il server ha SOLO chiavi con la firma ibrida
     rinnovoUna: dati ? dati.rinnovoUna || null : null,  // [palacan-cl2c] ultimo rinnovo completo delle usa e getta
     datate: Boolean(dati && dati.datate),  // [palacan-cl2h] sul server solo chiavi con la data firmata (testo v2)
+    settimanali: Boolean(dati && dati.settimanali),  // [palacan-m5b] sul server solo chiavi datate con la settimana
   };
 }
 
@@ -93,9 +102,10 @@ function nuovaChiave({ io, dispositivo, tipo, firma, creata }) {  // [palacan-cl
   const seme = Olm.pq_nuovo_seme();
   const chiave = Olm.pq_chiave_pubblica(seme);
   const keyId = nuovoId();
-  const testoFirmato = testoFirmaPq(io, dispositivo, keyId, tipo, chiave, creata);  // [palacan-cl2h] testo v2, con la data
+  const pubblicata = creata == null ? null : settimanaDi(creata);  // [palacan-m5b] al server solo la settimana
+  const testoFirmato = testoFirmaPq(io, dispositivo, keyId, tipo, chiave, pubblicata);  // [palacan-cl2h] testo v2, con la data
   const ibrida = firmaIbrida({ io, contesto: CONTESTO_PRECHIAVE, messaggio: testoFirmato, firmaEd: firma });  // [palacan-pq5d]
-  return { seme, keyId, uscita: { key_id: keyId, chiave, creata, firma: firma(testoFirmato), ...(ibrida ? { firma_ibrida: ibrida } : {}) } };
+  return { seme, keyId, uscita: { key_id: keyId, chiave, creata: pubblicata, firma: firma(testoFirmato), ...(ibrida ? { firma_ibrida: ibrida } : {}) } };
 }
 
 // [palacan-cl2c] Cancella i semi delle usa e getta ritirate (tolte dal server con "sostituisci") da piu' di
@@ -122,8 +132,9 @@ export function usaEGettaDaRinnovare(dati, adesso) {
 
 // [palacan-cl2h] Archivio di prima di CL2h con chiavi gia' pubblicate (firmate SENZA data): si ripubblica tutto una volta
 // (usa e getta con "sostituisci" e una riserva nuova). Dispositivo nuovo: no, il primo caricamento e' gia' datato.
+// [palacan-m5b] Lo stesso per un archivio di prima di M5b (chiavi datate con l'ora esatta): si ripubblicano con la settimana.
 export function prechiaviDaDatare(dati) {
-  if (!dati || dati.datate) return false;
+  if (!dati || (dati.datate && dati.settimanali)) return false;
   return Object.keys(dati.una || {}).length > 0 || Boolean(dati.riservaAttuale);
 }
 
@@ -214,8 +225,9 @@ export function assicuraChiaviPq({ io, token, dispositivo, firma, curva = null, 
         dati.rinnovoUna = adesso;
         await scriviArchivio(io, dati);
       }
-      if (!dati.datate) {  // [palacan-cl2h] solo dopo che il server le ha: tutte con la data firmata
+      if (!dati.datate || !dati.settimanali) {  // [palacan-cl2h] [palacan-m5b] solo dopo che il server le ha: tutte con la settimana firmata
         dati.datate = true;
+        dati.settimanali = true;
         await scriviArchivio(io, dati);
       }
       if (daRifirmare) {  // [palacan-pq5d] solo dopo che il server le ha: tutte firmate in modo ibrido, si annuncia

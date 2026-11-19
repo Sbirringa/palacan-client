@@ -162,12 +162,15 @@ export default function DeviceManagementPanel({ token }) {
                   {d.display_name || t('account.devices_unnamed', 'Dispositivo senza nome')}
                   {questo && <span className="device-item-this"> ({t('account.devices_this_device', 'questo dispositivo')})</span>}
                 </span>
-                <span className="device-item-dates">
-                  {t('account.devices_last_seen', 'Ultimo utilizzo')}: {formatDate(d.last_seen_at)}
-                </span>
+                {/* [palacan-m2] il server non manda piu' date: si mostrano solo se ci sono */}
+                {d.last_seen_at && (
+                  <span className="device-item-dates">
+                    {t('account.devices_last_seen', 'Ultimo utilizzo')}: {formatDate(d.last_seen_at)}
+                  </span>
+                )}
                 {d.revoked_at && (
                   <span className="device-item-revoked-badge">
-                    {t('account.devices_revoked', 'Revocato')} — {formatDate(d.revoked_at)}
+                    {t('account.devices_revoked', 'Revocato')}{Number.isNaN(Date.parse(d.revoked_at)) ? '' : ` — ${formatDate(d.revoked_at)}`}
                   </span>
                 )}
                 {!d.revoked_at && firmato === true && (

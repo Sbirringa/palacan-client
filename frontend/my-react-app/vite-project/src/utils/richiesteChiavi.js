@@ -11,7 +11,8 @@
 //     vedi metadati 3.4d): chiede "le chiavi di questa stanza".
 // Chi RISPONDE, se chi chiede e' membro della stanza adesso, gli manda:
 //   a. le chiavi create da se' per QUELLA stanza (registro dei creatori: verifica 'propria'), solo se chi chiede
-//      e' entrato nella stanza prima che la chiave nascesse: chi entra dopo non legge i messaggi di prima;
+//      era gia' nella stanza quando la chiave e' nata: chi entra dopo non legge i messaggi di prima.
+//      [palacan-m3b] confronto per versione dei membri (ingresso_versione del server, versione nel registro), non per ora.
 //   b. [n5d] le chiavi create da CHI CHIEDE e ricevute a suo tempo (gliele si restituisce: le aveva gia'), solo
 //      se l'autore era stato verificato con la sua chiave d'identita' (coerente / prima volta).
 //   [n5d] Tutto viaggia in UN messaggio cifrato con Olm (olmService.encryptForwardedRoomKeys) sulla stessa sessione
@@ -110,13 +111,13 @@ export function chiaviDaInoltrare({ io, richiedente, stanza, partecipanti, sessi
   if (!me || !lui || !s || me === lui || !sessioniEntranti) return [];
   const membro = (Array.isArray(partecipanti) ? partecipanti : []).find((m) => testo(m && m.username) === lui);
   if (!membro) return [];
-  const entrato = aData(membro.joined_at ?? membro.joinedAt);
+  const entrato = versioneIngresso(membro);  // [palacan-m3b]
   const scelte = [];
   for (const sessionId of sessioniDellaStanza(me, s)) {
     const c = leggiCreatore(me, sessionId);
     if (!c || c.stanza !== s || !sessioniEntranti[sessionId]) continue;
     const propria = c.utente === me && c.verifica === 'propria'
-      && entrato != null && typeof c.registrato === 'number' && c.registrato >= entrato;
+      && entrato != null && typeof c.versione === 'number' && c.versione >= entrato;  // [palacan-m3b] chiavi senza versione: mai
     const sua = c.utente === lui && VERIFICHE_RESTITUZIONE.includes(c.verifica);
     if (!propria && !sua) continue;
     scelte.push(sessionId);
@@ -338,4 +339,13 @@ export function _azzeraRichieste() {
   ultimaRichiesta.clear();
   ultimaRisposta.clear();
   ricariche.clear();
+}
+
+
+// [palacan-m3b] versione dei membri alla quale chi chiede e' entrato (dal server, al posto dell'ora d'ingresso)
+export function versioneIngresso(membro) {
+  const valore = membro && (membro.ingresso_versione ?? membro.ingressoVersione);
+  if (valore === null || valore === undefined || valore === '') return null;
+  const n = Number(valore);
+  return Number.isFinite(n) ? n : null;
 }

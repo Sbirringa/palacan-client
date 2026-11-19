@@ -186,6 +186,11 @@
     "backup_only_numbers_error": "Cannot be made up of numbers only.",
     "backup_repeated_char_error": "Cannot be a single repeated character.",
     "backup_mismatch_error": "The two passphrases don't match.",
+    "backup_rule_not_only_numbers": "Not numbers only",
+    "backup_rule_not_repeated": "Not a single repeated character",
+    "backup_rule_match": "The two passphrases match",
+    "backup_rule_tip": "Tip: choose a phrase of 4-5 words that is easy for you to remember but hard to guess. Length matters most: uppercase letters, numbers and symbols are optional.",
+    "group_rename_only_creator": "Only the person who created the group can rename it.",
     "backup_waiting": "Please wait...",
     "backup_save_button": "Save",
     "backup_recover_button": "Recover",
@@ -284,7 +289,14 @@
       "leave": "Leave conversation",
       "report": "Report",
       "block": "Block",
-      "unblock": "Unblock"
+      "unblock": "Unblock",
+      "verify_identity": "Verify identity",
+      "delete_conversation": "Delete conversation",
+      "delete_conversation_confirm": "Delete this conversation? It will remain visible only to the other person.",
+      "leave_confirm": "Are you sure you want to leave this group?",
+      "panel_title": "Conversation options",
+      "contact_removed": "Contact removed",
+      "remove_contact_error": "Error removing the contact"
     },
     "info_panel": {
       "title": "Conversation info",
@@ -359,7 +371,8 @@
       "delete_for_all": "For everyone",
       "cancel": "Cancel",
       "delete_aria": "Delete message",
-      "delete_button": "Delete"
+      "delete_button": "Delete",
+      "retry": "Retry"
     },
     "list_item": {
       "default_room_name": "Conversation",
@@ -406,6 +419,7 @@
       "subtitle_with_room": "Invite someone to",
       "subtitle_generic": "Invite someone to this conversation",
       "search_placeholder": "Search username…",
+      "exact_name_hint": "Type the exact username of one of your contacts: search doesn't suggest similar names.",
       "min_chars_hint": "Type at least 2 characters to search.",
       "searching": "Searching…",
       "no_users_found": "No users found.",
@@ -453,6 +467,7 @@
       "accept_button": "Accept",
       "reject_button": "Decline",
       "search_placeholder": "Search by username...",
+      "exact_name_hint": "Type the exact username: search doesn't suggest similar names.",
       "find_people_label": "Find people",
       "no_users_found": "No users found.",
       "sent_status": "Sent",
@@ -554,7 +569,10 @@
       "identity_changed_unlock": "Got it, unlock",
       "identity_changed_blocked": "Sending blocked: check the safety number and confirm in the red banner.",
       "identity_changed_blocked_call": "Call blocked: check the safety number and confirm in the red banner.",
-      "unsigned_devices": "{{count}} of {{peer}}'s devices are not signed by their main key: they won't receive your messages until {{peer}} approves them."
+      "unsigned_devices": "{{count}} of {{peer}}'s devices are not signed by their main key: they won't receive your messages until {{peer}} approves them.",
+      "contacts_list_aria": "My contacts",
+      "all_lists": "All",
+      "emoji_search": "Search emoji…"
     },
     "wrapper": {
       "not_authenticated": "Not authenticated",
@@ -596,6 +614,35 @@
       "loading": "Loading...",
       "unblock_success": "User unblocked",
       "unblock_error": "Error while unblocking"
+    },
+    "contacts_list": {
+      "title": "My contacts",
+      "empty": "No contacts yet",
+      "remove": "Remove",
+      "removed": "Contact removed",
+      "remove_error": "Error removing the contact"
+    },
+    "call_screen": {
+      "close": "Close",
+      "no_calls": "No calls yet",
+      "incoming_video": "Incoming video call…",
+      "incoming_voice": "Incoming call…",
+      "answer": "Answer",
+      "calling": "Calling…",
+      "in_call": "In call",
+      "end_call": "End call",
+      "voice_call_aria": "Call",
+      "video_call_aria": "Video call"
+    },
+    "recovery_code_panel": {
+      "error": "Error generating the code",
+      "copied": "Copied",
+      "copy": "Copy code"
+    },
+    "task_errors": {
+      "create": "Error creating the task",
+      "status": "Error updating the status",
+      "delete": "Error deleting the task"
     }
   },
   "admin": {

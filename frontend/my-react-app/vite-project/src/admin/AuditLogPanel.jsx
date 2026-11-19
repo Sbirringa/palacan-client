@@ -103,9 +103,7 @@ export default function AuditLogPanel({ authToken, showToast }) {
                     </p>
                   )}
                 </div>
-                <span className={`shrink-0 text-xs ${T.textFaint}`}>
-                  {e.created_at ? new Date(e.created_at).toLocaleString('it-IT') : ''}
-                </span>
+                {/* [palacan-m3c] nessuna data: il registro e' in ordine, dalla piu' recente */}
               </div>
             ))}
           </div>

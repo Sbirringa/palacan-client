@@ -50,7 +50,7 @@ describe('V4b - pagina Documenti', () => {
       expect(d.fonti.length, d.key).toBeGreaterThan(0);
       for (const f of d.fonti) {
         expect(existsSync(join(radice, f)), f).toBe(true);
-        expect(f, f).toMatch(/^(docs\/[A-Z]+\.md|SECURITY\.md)$/);
+        expect(f, f).toMatch(/^(docs\/[A-Z_]+\.md|SECURITY\.md)$/);  // [palacan-documenti_m6] anche THREAT_MODEL.md
       }
     }
     expect(DATA_DOCUMENTI).toMatch(/^\d{4}-\d{2}-\d{2}$/);

@@ -137,6 +137,14 @@ function openSocket(token, callbacks) {
       return;
     }
 
+    // [palacan-m6c] conferma di consegna (ack): con la chat privata anonima arriva qui; va anche al gestore della chat
+    if (data?.type === 'ack' && gestoreConferme) {
+      try {
+        gestoreConferme(data);
+      } catch (_) {
+        /* mai bloccante */
+      }
+    }
     currentCallbacks.onMessage?.(data);
   };
 
@@ -216,4 +224,25 @@ export function disconnectPresence() {
     } catch (_) {}
     ws = null;
   }
+}
+
+/**
+ * [palacan-m6a5d2a] Manda un messaggio sul canale di presenza (oggi: la conferma di una busta aperta senza nessuna chat
+ * aperta). true se e' partito; false se il canale non e' aperto (il server riconsegnera' la busta).
+ */
+export function inviaSuPresenza(messaggio) {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !messaggio || typeof messaggio !== 'object') return false;
+  try {
+    ws.send(JSON.stringify(messaggio));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// [palacan-m6c] chi riceve le conferme arrivate dalla presenza (wsClient: il gestore della chat aperta)
+// var senza valore iniziale: wsClient puo' impostarlo prima che questo modulo finisca di caricarsi (import circolare)
+var gestoreConferme;  // eslint-disable-line no-var
+export function impostaGestoreConferme(fn) {
+  gestoreConferme = typeof fn === 'function' ? fn : null;
 }

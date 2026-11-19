@@ -59,6 +59,28 @@
 
 import { API_URL } from './apiService';
 import { gettoneInMemoria } from './utils/segretiStanze';  // [palacan-metadati-a4.4b]
+import { inviaSuPresenza } from './presenceClient';  // [palacan-m6a5d2a]
+import { segnaConfermata } from './utils/busteUnaVolta';  // [palacan-m6a5d2a]
+import { stanzaAnonima, gettonePronto, cifraChi, apriChi, riprovaCandidato } from './utils/segretiStanze';  // [palacan-m6b]
+import { spedisciAnonima } from './utils/consegnaAnonima';  // [palacan-m6c]
+import { impostaConfermaAnonima } from './utils/consegnaAnonima';  // [palacan-m6c] ricevute
+import { impostaGestoreConferme } from './presenceClient';  // [palacan-m6c] conferme dalla presenza
+
+// [palacan-m6c] conferme di consegna (ack) che non arrivano dal socket della chat: dal canale di presenza (chat privata
+// anonima) e dalle ricevute delle buste anonime. Vanno allo stesso gestore di sempre (handleWsMessage).
+function confermaAllaChat(messaggio) {
+  try {
+    currentCallbacks()?.onMessage?.(messaggio);
+  } catch (_) {
+    /* mai bloccante */
+  }
+}
+try {
+  impostaConfermaAnonima(confermaAllaChat);
+  impostaGestoreConferme(confermaAllaChat);
+} catch (_) {
+  /* nei test con moduli finti */
+}
 
 let socket = null;
 let reconnectTimeout = null;
@@ -69,6 +91,22 @@ let currentRetryCount = 0;
 let isManualDisconnect = false;
 let isConnecting = false;
 let lastPongAt = 0;
+let socketAnonimo = false;  // [palacan-m6b] il socket della chat aperta e' autenticato col solo gettone di stanza
+let autenticazioneInCorso = false;  // [palacan-m6b] gettone in calcolo: niente invii prima dell'autenticazione
+let tentativiAnonimi = 0;  // [palacan-m6b] gettone rifiutato: si riprova al massimo 3 volte (segreto appena cambiato)
+// [palacan-m6c] chi ha azzerato le sessioni (session_reset) ha quasi sempre anche una busta nuova (browser nuovo, account
+// ripristinato): chi registra questo gestore (busteSigillate) dimentica la busta ricordata di quella persona
+let dopoResetFn = null;
+export function impostaDopoReset(fn) {
+  dopoResetFn = typeof fn === 'function' ? fn : null;
+}
+function dopoReset(chi) {
+  try {
+    if (chi && dopoResetFn) dopoResetFn(String(chi));
+  } catch (_) {
+    /* mai bloccante */
+  }
+}
 
 const MAX_RETRY_DELAY = 30000;
 const PING_INTERVAL_MS = 25000;
@@ -196,6 +234,7 @@ function flushQueue() {
 
   for (const message of pending) {
     if (message?.type === 'session_reset' && Date.now() - (accodatoIl.get(message) || 0) > SESSION_RESET_MAX_ATTESA_MS) continue;  // [palacan-n3]
+    if (socketAnonimo && !passaDalCanaleAnonimo(message)) { versoLaPresenza(message); continue; }  // [palacan-m6b]
     try {
       socket.send(JSON.stringify(message));
     } catch (error) {
@@ -468,6 +507,35 @@ export function connect(roomId, token, callbacks = {}) {
     // main.py). token e' chiuso in questa closure dalla connect() che
     // ha creato QUESTO socket - il guard 'socket !== ws' sopra assicura
     // che sia ancora quello corrente.
+    // [palacan-m6b] chat privata con il segreto confermato: si autentica con il SOLO gettone di stanza, senza il token
+    // dell'utente (il server sa che "qualcuno ha il segreto", non chi). Il gettone si calcola prima; battito, coda e
+    // onOpen partono solo dopo l'autenticazione. Le altre chat: come prima.
+    const dopoAutenticazione = () => {
+      startHeartbeat();
+      flushQueue();
+
+      currentCallbacks()?.onOpen?.();
+      emitStatus({ connected: true, roomId });
+    };
+
+    socketAnonimo = stanzaAnonima(roomId);
+    autenticazioneInCorso = socketAnonimo;
+    if (socketAnonimo) {
+      gettonePronto(roomId).then((gettoneStanza) => {
+        if (socket !== ws) return;
+        autenticazioneInCorso = false;
+        if (!gettoneStanza) {
+          try { ws.close(1000, 'gettone non disponibile'); } catch (_) {}
+          return;
+        }
+        ws.send(JSON.stringify({ type: 'auth', gettone_stanza: gettoneStanza }));
+        dopoAutenticazione();
+      }).catch((error) => {
+        console.error('❌ Errore invio auth WS anonimo:', error);
+      });
+      return;
+    }
+
     try {
       const gettoneStanza = gettoneInMemoria(lastParams.roomId);  // [palacan-metadati-a4.4b] solo se c'e'
       ws.send(JSON.stringify(gettoneStanza ? { type: 'auth', token, gettone_stanza: gettoneStanza } : { type: 'auth', token }));
@@ -475,15 +543,13 @@ export function connect(roomId, token, callbacks = {}) {
       console.error('❌ Errore invio auth WS:', error);
     }
 
-    startHeartbeat();
-    flushQueue();
 
-    currentCallbacks()?.onOpen?.();
-    emitStatus({ connected: true, roomId });
+    dopoAutenticazione();
   };
 
   ws.onmessage = (event) => {
     if (socket !== ws) return;
+    tentativiAnonimi = 0;  // [palacan-m6b] il server risponde: l'autenticazione e' riuscita
 
     try {
       const parsed = JSON.parse(event.data);
@@ -495,6 +561,18 @@ export function connect(roomId, token, callbacks = {}) {
         emitStatus({ connected: true, roomId });
         return;
       }
+
+      // [palacan-m6b] session_reset dalla chat anonima: chi l'ha mandato si legge col segreto della stanza (il server non lo sa)
+      if (parsed?.type === 'session_reset' && parsed?.chi && !parsed?.sender_username) {
+        apriChi(roomId, parsed.chi).then((chi) => {
+          if (!chi || socket !== ws) return;
+          dopoReset(chi);  // [palacan-m6c]
+          currentCallbacks()?.onMessage?.(normalizeIncomingData({ ...parsed, sender_username: chi, senderUsername: chi }));
+        }).catch(() => {});
+        return;
+      }
+
+      if (parsed?.type === 'session_reset') dopoReset(parsed.sender_username || parsed.senderUsername || null);  // [palacan-m6c]
 
       const data = normalizeIncomingData(parsed);
       const callbacks = currentCallbacks();
@@ -541,6 +619,16 @@ export function connect(roomId, token, callbacks = {}) {
 
     cleanupSocketHandlers(ws);
 
+    // [palacan-m6b] gettone della chat anonima rifiutato: forse il segreto e' appena cambiato. Si prova il segreto nuovo (se e'
+    // gia' arrivato) e si riapre, al massimo 3 volte; mai con il token al posto del gettone.
+    autenticazioneInCorso = false;
+    if (event?.code === 1008 && socketAnonimo && !isManualDisconnect && tentativiAnonimi < 3) {
+      tentativiAnonimi += 1;
+      riprovaCandidato(roomId);
+      attemptReconnect();
+      return;
+    }
+
     if (shouldReconnect(event)) {
       attemptReconnect();
     } else if (isManualDisconnect || event?.code === 1000) {
@@ -558,9 +646,43 @@ export function connect(roomId, token, callbacks = {}) {
   };
 }
 
+// [palacan-m6b] sul socket anonimo della chat passano solo ping e session_reset (con chi lo manda cifrato)
+function passaDalCanaleAnonimo(message) {
+  return message?.type === 'ping' || (message?.type === 'session_reset' && Boolean(message?.chi));
+}
+
+// [palacan-m6b] buste sigillate e conferme: dal canale di presenza (true se partite)
+function versoLaPresenza(message) {
+  const sigillata = message?.type === 'to_device' && (message.event_type || message.eventType) === 'm.sealed';
+  return Boolean((sigillata || message?.type === 'ack') && inviaSuPresenza(message));
+}
+
 export function sendMessage(message, { queueIfDisconnected = true } = {}) {
   if (!message || typeof message !== 'object') {
     console.warn('⚠️ Messaggio WS non valido:', message);
+    return false;
+  }
+
+  // [palacan-m6c] busta sigillata a chi ci ha dato la sua chiave di recapito: parte SENZA dire al server chi la manda;
+  // se il server non la prende, dal canale di presenza (o in coda, come prima)
+  if (spedisciAnonima(message, (m) => { if (!inviaSuPresenza(m)) enqueueMessage(m); })) return true;
+
+  // [palacan-m6b] gettone in calcolo: il primo messaggio sul socket dev'essere l'autenticazione
+  if (autenticazioneInCorso && isSocketOpen()) {
+    if (versoLaPresenza(message)) return true;
+    if (queueIfDisconnected) enqueueMessage(message);
+    return false;
+  }
+
+  // [palacan-m6b] chat privata anonima: il suo socket non sa chi sei e porta solo ping e session_reset cifrato; buste
+  // sigillate e conferme partono dalla presenza, i messaggi di altre chat restano in coda per la loro chat
+  if (socketAnonimo && isSocketOpen() && !passaDalCanaleAnonimo(message)) {
+    if (versoLaPresenza(message)) return true;
+    if (queueIfDisconnected && String(resolveRoomKeyForMessage(message)) !== String(lastParams.roomId)) {
+      enqueueMessage(message);
+      return false;
+    }
+    console.warn('🚫 Canale anonimo della chat: messaggio non inviato da qui:', message?.type);
     return false;
   }
 
@@ -576,6 +698,10 @@ export function sendMessage(message, { queueIfDisconnected = true } = {}) {
       return false;
     }
   }
+
+  // [palacan-m6a5d2b1] busta sigillata senza una chat aperta (es. invito a una chat diretta appena creata): parte dal canale di
+  // presenza; prima restava in una coda che si svuota solo riaprendo quella stanza (cioe' mai)
+  if (message.type === 'to_device' && (message.event_type || message.eventType) === 'm.sealed' && inviaSuPresenza(message)) return true;
 
   if (queueIfDisconnected) {
     enqueueMessage(message);
@@ -597,20 +723,21 @@ export function sendAck({
   roomId = null,
   targetUsername = null,
 }) {
-  return sendMessage(
-    {
-      type: 'ack',
-      event_id: eventId,
-      eventId,
-      client_msg_id: clientMsgId,
-      clientMsgId,
-      room_id: roomId,
-      roomId,
-      target_username: targetUsername,
-      targetUsername,
-    },
-    { queueIfDisconnected: false }
-  );
+  const conferma = {
+    type: 'ack',
+    event_id: eventId,
+    eventId,
+    client_msg_id: clientMsgId,
+    clientMsgId,
+    room_id: roomId,
+    roomId,
+    target_username: targetUsername,
+    targetUsername,
+  };
+  segnaConfermata(eventId);  // [palacan-m6a5d2a] aperta: se arriva di nuovo (presenza e stanza) non si riapre
+  // [palacan-m6a5d2a] nessuna chat aperta: la busta e' arrivata (e si e' aperta) dal canale di presenza
+  if (!stanzaIdentificata() && inviaSuPresenza(conferma)) return true;  // [palacan-m6b] anche con la chat anonima aperta
+  return sendMessage(conferma, { queueIfDisconnected: false });
 }
 
 // v1.10-T: segnale leggero "ho azzerato le mie sessioni Olm 1:1" verso i
@@ -644,6 +771,20 @@ export function sendSessionReset({ roomId = null } = {}) {
   }
 
   lastSessionResetAtByRoom.set(roomKey, now);
+
+  // [palacan-m6b] chat privata anonima: chi manda il segnale viaggia cifrato col segreto della stanza (il server non lo
+  // legge); parte sul socket di quella chat se e' aperto, se no resta in coda per quella chat
+  if (roomId != null && stanzaAnonima(roomId)) {
+    cifraChi(roomId).then((chi) => {
+      if (!chi) return;
+      const segnale = { type: 'session_reset', room_id: roomId, roomId, chi };
+      if (socketAnonimo && !autenticazioneInCorso && isSocketOpen() && String(lastParams.roomId) === String(roomId)) {
+        try { socket.send(JSON.stringify(segnale)); return; } catch (_) { /* in coda */ }
+      }
+      enqueueMessage(segnale);
+    }).catch(() => {});
+    return true;
+  }
 
   return sendMessage(
     {
@@ -835,6 +976,11 @@ export function reconnectNow() {
 
 export function isConnected() {
   return isSocketOpen();
+}
+
+// [palacan-m6b] socket della chat aperto E identificato (chat aziendali, o privata senza segreto): solo li' arrivano buste
+export function stanzaIdentificata() {
+  return isSocketOpen() && !socketAnonimo && !autenticazioneInCorso;
 }
 
 export function getReadyState() {

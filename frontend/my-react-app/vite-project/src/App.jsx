@@ -222,6 +222,7 @@ import { ammessoDaChiavePrincipale } from './utils/fiduciaContatti';  // [palaca
 import { impostaScaricatorePqFirma } from './utils/firmaAutore';  // [palacan-pq5b]
 import { oraMessaggio } from './utils/oraMessaggio';  // [palacan-metadati-3.4a]
 import { impostaBloccati, messaggioDaBloccato } from './utils/bloccati';  // [palacan-metadati-3.4d-blocco]
+import { impostaUtenteAttivita, segnaAttivita } from './utils/ultimaAttivita';  // [palacan-m3b]
 import { applicaReazione } from './utils/reazioni';  // [palacan-metadati-3.6]
 import { salvaStanza, leggiStanza, cancellaCronologia } from './utils/cronologiaLocale';  // [palacan-cronologia-locale]
 import { dimenticaReazioni } from './utils/reazioni';  // [palacan-cronologia-locale]
@@ -229,6 +230,18 @@ import { esportaStanza, importaStanza } from './utils/reazioni';  // [palacan-cr
 import { salvaDato, leggiDato } from './utils/cronologiaLocale';  // [palacan-cronologia-reazioni]
 import { pubblicaBustaSeServe } from './utils/busta';  // [palacan-metadati-a2.1]
 import { inviaChiaveDiStanza, apriBustaRicevuta, idOriginaleConferma } from './utils/busteSigillate';  // [palacan-metadati-a2.2]
+import { apriBustaMigrazione } from './utils/busteSigillate';  // [palacan-m6a5d3b]
+import { ricordaChatMigrate } from './utils/chatMigrate';  // [palacan-m6a5d3b]
+import { impostaChiaveMittente } from './utils/busteSigillate';  // [palacan-m6a3]
+import { registraInvitoPrivato, dimenticaInvitiPrivati } from './utils/invitiPrivati';  // [palacan-m6a3]
+import { ammettiIngresso } from './utils/invitiPrivati';  // [palacan-m6a5d1]
+import { impostaFirmaStato, statoInizialeGruppo } from './utils/statoGruppo';  // [palacan-m6a5d1]
+import { generaSegretoStanza } from './utils/segretiStanze';  // [palacan-m6a5d1]
+import { creaGruppoSenzaIscrizioni } from './utils/gruppiSenzaIscrizioni';  // [palacan-m6a5d2a]
+import { accettaDirettaSeContatto } from './utils/chatDirette';  // [palacan-m6a5d2b1]
+import { riceviBustaContatto } from './utils/richiesteContatto';  // [palacan-m6d2]
+import { recapitoPerLink } from './utils/richiesteContatto';  // [palacan-m6d3]
+import { linkConRecapito, ricordaRecapitoDalLink } from './utils/linkInvito';  // [palacan-m6d3]
 import { impostaUtenteNomi, imparaNomeStanza, nomeDaCondividere, dimenticaNomi } from './utils/nomiStanze';  // [palacan-metadati-a3.1]
 import { segretoDaCondividere, imparaSegretoStanza, impostaUtenteSegreti, dimenticaSegreti } from './utils/segretiStanze';  // [palacan-metadati-a4.1b]
 import { puoSbloccare } from './utils/sbloccoSessioni';  // [palacan-correzione-sblocco-olm]
@@ -238,6 +251,7 @@ import { recapitoDaRinnovare } from './utils/recapito';  // [palacan-metadati-a4
 import { gettoneInMemoria } from './utils/segretiStanze';  // [palacan-metadati-a4.4b]
 import { esportaDatiPersonali, importaDatiPersonali } from './utils/datiPersonali';  // [palacan-metadati-a4.3a]
 import { sincronizzaStatoGruppo, aggiornaNomeStatoGruppo, dimenticaStati } from './utils/statoGruppo';  // [palacan-metadati-a4.2b]
+import { esciDaStatoGruppo } from './utils/statoGruppo';  // [palacan-m6a4]
 import { linkConNome, prendiNomeInvitoPendente } from './utils/linkInvito';  // [palacan-metadati-a3.2b1]
 import { stanzaPrivata, daAttivare, segnaAttivato, inviaAnonimo, inviaAnonimoConTentativi, leggiSegreto, leggiUscita, mettiInUscita, togliDaUscita } from './utils/invioAnonimo';  // [palacan-metadati-3.4c] [palacan-metadati-3.4d-bis] [palacan-metadati-3.4d-ter]
 import { canaleDi, ritentaVoce } from './utils/invioAnonimo';  // [palacan-cl2e] coda di uscita sul canale giusto, niente ripiego legacy
@@ -255,6 +269,8 @@ import {
    nel changelog in cima al file). Import separato da wsClient.js: nessuna
    funzione di wsClient viene toccata da questa feature. ─────────────── */
 import { connectPresence, disconnectPresence, isPresenceConnected } from './presenceClient';
+import { stanzaIdentificata as wsStanzaAperta } from './wsClient';  // [palacan-m6a5d2a] [palacan-m6b] chat anonima: buste solo dalla presenza
+import { apriUnaVolta, prendiBusta } from './utils/busteUnaVolta';  // [palacan-m6a5d2a] stessa busta da due canali
 
 import Dashboard from './pages/Dashboard';
 
@@ -725,6 +741,14 @@ function AppContent() {
                 dispatchCallSignalEvent(data);
                 return;
               }
+              // [palacan-m6a5d2a] buste (inviti, chiavi) senza una chat aperta: si aprono da qui. Con una chat aperta
+              // arrivano anche sul suo canale e si aprono solo li' (mai due volte).
+              if ((data?.type === 'to_device' || data?.type === 'to_device_event') && !wsStanzaAperta()) {
+                apriUnaVolta({ ...data, meta: { isToDevice: true }, _meta: { isToDevice: true } }, handleToDeviceEvent,
+                  (id, d) => sendAck({ eventId: id, clientMsgId: d?.client_msg_id || d?.clientMsgId || null, roomId: null, targetUsername: null }))
+                  .catch((e) => console.warn('Busta dal canale di presenza non aperta (non bloccante):', e));
+                return;
+              }
               setContactLiveEvent({ ...data, _receivedAt: Date.now() });
             },
           });
@@ -1189,6 +1213,19 @@ const checkKeysHealth = useCallback(
         }
         olmService.saveRoomMembershipVersion(username, normalizedRoom, serverMembershipVersion);
       }
+      // [palacan-m6a2] chat privata: la versione qui sopra viene dallo stato cifrato del gruppo. Fino al taglio (M6a5)
+      // si cambia la chiave anche quando cambia la versione del server (entrate e uscite non ancora nello stato).
+      if (typeof users?.versioneServer === 'number') {
+        const chiaveVersioneServer = `palacan_versione_server_${username}_${normalizedRoom}`;
+        let primaServer = null;
+        try { primaServer = JSON.parse(localStorage.getItem(chiaveVersioneServer) || 'null'); } catch (_) { primaServer = null; }
+        if (typeof primaServer === 'number' && primaServer !== users.versioneServer) {
+          console.log(`🔄 [DIAG-KEY] Composizione stanza cambiata sul server, rotazione sessione Megolm per room=${normalizedRoom}`);
+          olmService.clearOutboundGroupSession(username, normalizedRoom);
+          delete roomKeySharedWithRef.current[normalizedRoom];
+        }
+        try { localStorage.setItem(chiaveVersioneServer, JSON.stringify(users.versioneServer)); } catch (_) { /* archivio pieno */ }
+      }
 
       // [palacan-l3b] un dispositivo che aveva la chiave non c'e' piu' (revocato, copia superata, utente disattivato):
       // si cambia la sessione, stesso meccanismo. Un dispositivo in PIU' riceve la chiave in corso, come oggi.
@@ -1273,7 +1310,7 @@ const checkKeysHealth = useCallback(
               roomKeyContent,
               inboundGroupSessions: inboundGroupSessionsRef.current,
             });
-            registraCreatore(username, sessionId, { utente: username, verifica: 'propria', stanza: normalizedRoom });  // [palacan-metadati-3.1] [palacan-metadati-3.4b]
+            registraCreatore(username, sessionId, { utente: username, verifica: 'propria', stanza: normalizedRoom, versione: olmService.loadRoomMembershipVersion(username, normalizedRoom) });  // [palacan-metadati-3.1] [palacan-metadati-3.4b] [palacan-m3b]
           } catch (e) {
             console.warn('⚠️ Import sessione propria (self room key) fallito:', e);
           }
@@ -1512,7 +1549,7 @@ const checkKeysHealth = useCallback(
     segnaRichiesta(stanza);
     const mioDispositivo = olmService.getOrCreateDeviceId();
     for (const nome of destinatari) {
-      sendToDevice({
+      inviaChiaveDiStanza(io, token, {  // [palacan-m6b] in busta sigillata: il server vede solo il destinatario
         eventType: 'm.room_key_request',
         targetUsername: nome,
         roomId: stanza,
@@ -1686,9 +1723,9 @@ const checkKeysHealth = useCallback(
         if (!verificaMittente.mittente) return null;  // [palacan-metadati-3.4b] mai un messaggio senza autore verificabile
         if (!verificaMittente.verificato && verificaMittente.mittente && sessionId) registraCreatore(username, sessionId, { utente: verificaMittente.mittente, verifica: 'server', stanza: normalizedRoom });  // [palacan-verifica-d1b] autore dei messaggi vecchi sul dispositivo
         // [palacan-metadati-3.4d-blocco] chat diretta con un contatto bloccato: i suoi messaggi scritti dopo il blocco non si mostrano
-        if (messaggioDaBloccato(
+        if (messaggioDaBloccato(  // [palacan-m3b] per numero d'ordine del messaggio, non per ora
           verificaMittente.mittente,
-          oraMessaggio(parsed, createdAt),
+          messageId,
           Boolean(currentRoomRef.current) && String(currentRoomRef.current.id) === String(normalizedRoom) && currentRoomRef.current.room_kind === 'direct',
         )) return null;
         // [palacan-metadati-3.6] reazione: non e' un messaggio da mostrare, aggiorna le reazioni del messaggio bersaglio
@@ -1697,8 +1734,13 @@ const checkKeysHealth = useCallback(
           return null;
         }
         // [palacan-metadati-a3.2b1] nome nuovo di un gruppo privato da un membro verificato: si impara, non si mostra
+        // [palacan-rinomina_gruppo] (ECCEZIONE MIRATA) vale solo se lo manda il CREATORE dello stato firmato: prima bastava essere membri,
+        // e un membro qualunque poteva rinominare il gruppo per tutti scavalcando la regola dello stato. Se lo stato non
+        // e' ancora noto il messaggio si ignora: il nome arriva comunque con lo stato firmato (aggiornaNomeStatoGruppo).
         if (parsed && typeof parsed === 'object' && parsed.tipo === 'nome_stanza') {
-          imparaNomeStanza(normalizedRoom, parsed.nome, Date.parse(oraMessaggio(parsed, createdAt)) || Date.now());
+          if (apiService.creatoreGruppoNoto(normalizedRoom) === verificaMittente.mittente) {
+            imparaNomeStanza(normalizedRoom, parsed.nome, Date.parse(oraMessaggio(parsed, createdAt)) || Date.now());
+          }
           return null;
         }
         const normalized = {
@@ -1708,7 +1750,7 @@ const checkKeysHealth = useCallback(
           sender: verificaMittente.mittente,  // [palacan-metadati-3.1] creatore della chiave, non il nome dato dal server
           mittenteDiscrepante: verificaMittente.discrepanza,
           type: 'peer',
-          created_at: oraMessaggio(parsed, createdAt),  // [palacan-metadati-3.4a] ora dal messaggio cifrato, se vicina a quella del server
+          created_at: segnaAttivita(normalizedRoom, oraMessaggio(parsed, createdAt)),  // [palacan-metadati-3.4a] [palacan-m3b] anche per l'ordine delle chat
           room_id: normalizedRoom,
           session_id: sessionId,
         };
@@ -1903,6 +1945,7 @@ const checkKeysHealth = useCallback(
       const encryptedPayload = olmService.encryptGroupMessage(outboundGroupSession, {
         title: title.trim(),
         description: description || '',
+        due_date: dueDate || null,  // [palacan-m3b] la scadenza viaggia cifrata
       });
 
       /* -- stesso fix v1.6-F di handleSendMessage: encryptGroupMessage avanza
@@ -1919,7 +1962,7 @@ const checkKeysHealth = useCallback(
         normalizedRoom,
         {
           assigned_to_user_id: assignedToUserId || null,
-          due_date: dueDate || null,
+          due_date: null,  // [palacan-m3b] mai in chiaro al server
           payload: {
             algorithm: 'm.megolm.v1.aes-sha2',
             session_id: outboundGroupSession.session_id(),
@@ -1967,6 +2010,7 @@ const checkKeysHealth = useCallback(
           ...task,
           title: (parsed && parsed.title) || '',
           description: (parsed && parsed.description) || '',
+          due_date: (parsed && parsed.due_date) || null,  // [palacan-m3b] dal contenuto cifrato
           undecryptable: false,
         };
       } catch (e) {
@@ -2301,7 +2345,19 @@ const checkKeysHealth = useCallback(
           }
         }
 
+        // [palacan-m1] ordine della cronologia: il numero d'ordine del server (seq), non l'orario (il server non lo
+        // conserva piu'). Le voci senza seq (in invio, non inviate) restano in fondo, per ora del dispositivo.
+        const ordineServer = new Map();
+        for (const m of Array.isArray(msgs) ? msgs : []) {
+          const n = m && m.seq != null ? Number(m.seq) : NaN;
+          if (m && m.id != null && Number.isFinite(n)) ordineServer.set(String(m.id), n);
+        }
         return Array.from(unique.values()).sort((a, b) => {
+          const sa = ordineServer.get(String(a.id));
+          const sb = ordineServer.get(String(b.id));
+          if (sa != null && sb != null) return sa - sb;
+          if (sa != null) return -1;
+          if (sb != null) return 1;
           const at = new Date(a.created_at || 0).getTime();
           const bt = new Date(b.created_at || 0).getTime();
           return at - bt;
@@ -2648,8 +2704,51 @@ const checkKeysHealth = useCallback(
       // (chiave d'identita' pubblicata); da qui in poi l'evento e' identico a quelli di sempre
       if ((data.event_type || data.eventType) === 'm.sealed') {
         const aperta = await apriBustaRicevuta(username, token, data);
-        if (!aperta) return;
+        if (!aperta) {
+          // [palacan-m6a5d3b] non e' la busta di un utente: forse la busta di migrazione del server (elenco delle chat private
+          // di prima della migrazione, solo identificativi: nessun segreto, nessuna chiave)
+          const migrate = await apriBustaMigrazione(username, data);
+          if (migrate) {
+            await ricordaChatMigrate(migrate).catch(() => 0);
+            try {
+              sendAck({ eventId: data.id || null, clientMsgId: data.client_msg_id || data.clientMsgId || null, roomId: null, targetUsername: null });
+            } catch (_) {
+              /* senza conferma il server la riconsegna */
+            }
+          }
+          return;
+        }
         data = aperta;
+        if ((data.event_type || data.eventType) === 'palacan.ingresso') {  // [palacan-m6a5d1] chi abbiamo invitato ha accettato: entra nello stato
+          await ammettiIngresso(data.sender, data.content, { token }).catch(() => false);
+          try {
+            sendAck({ eventId: data.id || null, clientMsgId: data.client_msg_id || data.clientMsgId || null, roomId: null, targetUsername: null });
+          } catch (_) {
+            /* senza conferma il server la riconsegna */
+          }
+          return;
+        }
+        if ((data.event_type || data.eventType) === 'palacan.contatto') {  // [palacan-m6d2] richiesta di contatto (o risposta) in busta
+          const eventoContatto = await riceviBustaContatto(data.sender, data.content, token).catch(() => null);
+          if (eventoContatto) setContactLiveEvent({ ...eventoContatto, _receivedAt: Date.now() });
+          try {
+            sendAck({ eventId: data.id || null, clientMsgId: data.client_msg_id || data.clientMsgId || null, roomId: null, targetUsername: null });
+          } catch (_) {
+            /* senza conferma il server la riconsegna */
+          }
+          return;
+        }
+        if ((data.event_type || data.eventType) === 'palacan.invito') {  // [palacan-m6a3] invito a un gruppo privato in busta
+          await registraInvitoPrivato(data.sender, data.content).catch(() => false);
+          // [palacan-m6a5d2b1] chat diretta da un contatto: si accetta da sola (un gruppo resta da accettare a mano)
+          accettaDirettaSeContatto(data.sender, data.content, token).catch(() => false);
+          try {
+            sendAck({ eventId: data.id || null, clientMsgId: data.client_msg_id || data.clientMsgId || null, roomId: null, targetUsername: null });
+          } catch (_) {
+            /* senza conferma il server la riconsegna */
+          }
+          return;
+        }
       }
 
       const senderUsername = data.sender || data.sender_username || data.senderUsername || null;
@@ -2673,7 +2772,8 @@ const checkKeysHealth = useCallback(
           // (utils/richiesteChiavi.js, con tutti i controlli); dai propri dispositivi -> v1.14-B come prima.
           if (senderUsername && senderUsername !== username) {
             await gestisciEventoChiaveMembro({ data, eventType, content, mittente: senderUsername }, {
-              io: username, token, account, olm: olmService, api: apiService, inviaToDevice: sendToDevice,
+              io: username, token, account, olm: olmService, api: apiService,
+              inviaToDevice: (parametri) => inviaChiaveDiStanza(username, token, parametri),  // [palacan-m6b] chiavi inoltrate in busta
               sessioniEntranti: () => inboundGroupSessionsRef.current || {},
               aggiornaSessioniEntranti: (mappa) => { inboundGroupSessionsRef.current = mappa; },
               sessioniPeer: peerSessionsRef.current,
@@ -3112,7 +3212,14 @@ const checkKeysHealth = useCallback(
         data?._meta?.isToDevice ||
         data?.meta?.isToDevice
       ) {
-        await handleToDeviceEvent(data);
+        // [palacan-m6a5d2a] la stessa busta puo' essere appena arrivata (e aperta) dal canale di presenza: una volta sola
+        const fineBusta = await prendiBusta(data, (id, d) => sendAck({ eventId: id, clientMsgId: d?.client_msg_id || d?.clientMsgId || null, roomId: null, targetUsername: null }));
+        if (!fineBusta) return;
+        try {
+          await handleToDeviceEvent(data);
+        } finally {
+          fineBusta();
+        }
         return;
       }
 
@@ -3734,6 +3841,14 @@ const checkKeysHealth = useCallback(
           dispatchCallSignalEvent(data);
           return;
         }
+        // [palacan-m6a5d2a] buste (inviti, chiavi) senza una chat aperta: si aprono da qui. Con una chat aperta
+        // arrivano anche sul suo canale e si aprono solo li' (mai due volte).
+        if ((data?.type === 'to_device' || data?.type === 'to_device_event') && !wsStanzaAperta()) {
+          apriUnaVolta({ ...data, meta: { isToDevice: true }, _meta: { isToDevice: true } }, handleToDeviceEvent,
+            (id, d) => sendAck({ eventId: id, clientMsgId: d?.client_msg_id || d?.clientMsgId || null, roomId: null, targetUsername: null }))
+            .catch((e) => console.warn('Busta dal canale di presenza non aperta (non bloccante):', e));
+          return;
+        }
         setContactLiveEvent({ ...data, _receivedAt: Date.now() });
       },
     });
@@ -4164,6 +4279,18 @@ try {
       const username = currentUsernameRef.current;
       if (!roomId || !token) return;
 
+      // [palacan-m6a4] gruppo privato: ci si toglie dallo stato firmato del gruppo; chi resta cambia il segreto
+      if (olmAccountRef.current) {
+        try {
+          await esciDaStatoGruppo({
+            roomId: normalizeRoomId(roomId), io: username, token,
+            firmatore: (testo) => olmAccountRef.current.sign(testo), miaChiave: olmService.getEd25519Key(olmAccountRef.current),
+          });
+        } catch (_) {
+          /* si esce comunque */
+        }
+      }
+
       try {
         await apiService.leaveRoom(roomId, token);
       } catch (e) {
@@ -4208,7 +4335,10 @@ try {
         password || '',
         authTokenRef.current
       );
-      const fullUrl = linkConNome(`${window.location.origin}${res.invite_path}`, roomName);  // [palacan-metadati-a3.2b1] nome dopo il #
+      const fullUrl = linkConRecapito(  // [palacan-m6d3] e la nostra chiave di recapito, sempre dopo il #
+        linkConNome(`${window.location.origin}${res.invite_path}`, roomName),  // [palacan-metadati-a3.2b1] nome dopo il #
+        await recapitoPerLink(authTokenRef.current).catch(() => null),
+      );
       const result = { url: fullUrl, hasPassword: !!res.has_password };
       setGeneratedInviteLink(result);
       return result;
@@ -4310,6 +4440,7 @@ try {
      token corrente, poi torna alla dashboard sulla stanza risultante. */
   const handleInviteLandingRedeemNow = useCallback(
     async (inviteToken) => {
+      ricordaRecapitoDalLink();  // [palacan-m6d3] la chiave di recapito di chi invita (dopo il #)
       apiService.setPendingInviteToken(inviteToken);
       await redeemPendingInvite(authTokenRef.current);
       navigate('/dashboard');
@@ -4319,8 +4450,17 @@ try {
 
   const handleCreateRoom = async (name, password, asDepartment = false) => {
     // [palacan-metadati-a3.2a] gruppo privato: il nome non va al server (resta sul dispositivo e viaggia nelle chiavi)
-    const room = await apiService.createRoom(currentWorkspaceId ? name : '', password || '', authTokenRef.current, asDepartment);
+    // [palacan-m6a5d2a] gruppo privato: nasce senza iscrizioni sul server (solo il verificatore del segreto)
+    const room = currentWorkspaceId
+      ? await apiService.createRoom(currentWorkspaceId ? name : '', password || '', authTokenRef.current, asDepartment)  // [palacan-m6a5d2a] stessa chiamata di prima (controllata da gruppiPrivati.test.js)
+      : await creaGruppoSenzaIscrizioni(name, authTokenRef.current);
     if (!currentWorkspaceId && room?.id && name) imparaNomeStanza(room.id, name);
+    // [palacan-m6a5d1] gruppo privato: segreto di stanza e primo stato firmato fin dalla nascita (servono a invitare
+    // in busta sigillata quando il server non sapra' piu' chi c'e')
+    if (!currentWorkspaceId && room?.id) {
+      await generaSegretoStanza(room.id, authTokenRef.current).catch(() => false);
+      await statoInizialeGruppo({ roomId: room.id, token: authTokenRef.current }).catch(() => false);
+    }
     const updatedList = await apiService.getRooms(authTokenRef.current);
     const safeList = Array.isArray(updatedList) ? updatedList : [];
     setRecentRooms(safeList);
@@ -4460,6 +4600,13 @@ const handleHideMessageForMe = async (msg) => {
   useEffect(() => {
     if (!authToken || !currentUsername) return;
     pubblicaBustaSeServe(currentUsername, authToken);
+    // [palacan-m6a3] chiave d'identita' dichiarata nelle buste d'invito (chi apre la confronta con quella pubblicata)
+    impostaChiaveMittente(() => (olmAccountRef.current ? olmService.getCurve25519Key(olmAccountRef.current) : null));
+    // [palacan-m6a5d1] chi firma le modifiche dello stato dei gruppi (anche da inviti e creazione)
+    impostaFirmaStato(() => (olmAccountRef.current
+      ? { io: currentUsername, firmatore: (testo) => olmAccountRef.current.sign(testo), miaChiave: olmService.getEd25519Key(olmAccountRef.current) }
+      : null));
+    dimenticaInvitiPrivati();  // si ricaricano per l'utente attuale al primo uso
   }, [authToken, currentUsername]);
 
   // [palacan-l4c2] chiave principale (ed25519 + ML-DSA-65): creata o adottata, pubblicata, e questo dispositivo firmato.
@@ -4490,6 +4637,7 @@ const handleHideMessageForMe = async (msg) => {
     impostaUtenteNomi(currentUsername);
     impostaUtenteSegreti(currentUsername);  // [palacan-metadati-a4.1b]
     impostaUtenteRecapito(currentUsername);  // [palacan-metadati-a4.4c]
+    impostaUtenteAttivita(currentUsername);  // [palacan-m3b] ordine delle chat di questo utente
   }, [currentUsername]);
   const cacheStanzeRef = useRef({});
   useEffect(() => {

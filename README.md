@@ -19,8 +19,9 @@ in English, Italian, French, Spanish and German.
 - Nobody can write to you out of the blue: an invite link only lets someone *find* you, and you accept the request.
   You join groups only by direct invitation.
 - Messages that delete themselves after a time you choose.
-- Minimal metadata: for private chats the server does not store who sent a message, times are rounded to the hour
-  and messages are padded to hide their length. Details and limits are in `formale/README.md`.
+- Minimal metadata: the server does not know who your contacts are or who is in your chats, stores no times and no
+  IP addresses, and does not store who sent a message; messages are padded to hide their length. Details and limits
+  are in `docs/ARCHITECTURE.md` and `docs/THREAT_MODEL.md`.
 
 ### For companies
 
@@ -28,8 +29,8 @@ in English, Italian, French, Spanish and German.
 - No email or phone number needed for company accounts either.
 - Company accounts are fully separate: employees cannot find or contact free users, or employees of other companies.
 - Admin roles, employee accounts created by the admin, and tasks.
-- Company chats are end-to-end encrypted too: the server does not store who sent a message, and the admin cannot
-  look it up. Company messages are never deleted automatically.
+- Company chats are end-to-end encrypted too: the admin cannot read them. The server does not store the sender in
+  clear, only sealed to the company's key for the admin. Company messages are never deleted automatically.
 
 ## This repository
 
@@ -38,7 +39,7 @@ This repository contains **only the code that runs on your device**: the Palacan
 
 License: **all rights reserved**. You may only read and verify this code (see `LICENSE`).
 
-Exported from the development repository, commit `ddae2a8` (2026-11-09).
+Exported from the development repository, commit `5124ec7` (2026-11-19).
 
 ## Why the server code is not here
 
@@ -47,8 +48,8 @@ repository, **before** they leave it, and only your recipients' devices can decr
 and forwards data that is already encrypted, and it never has the keys.
 
 So to check that your messages are really protected, what matters is the code running on your device, which is
-this code, not the server's. What the server can still see (for example, when a message is sent) is described,
-together with its limits, in `formale/README.md`.
+this code, not the server's. What the server stores and can still see is described in `docs/ARCHITECTURE.md`, and
+the limits in `docs/THREAT_MODEL.md`.
 
 ## Check that the website is exactly this code
 
@@ -73,7 +74,8 @@ post-quantum keys) are proven with ProVerif and Kani: see `formale/README.md`, w
 ## Documentation
 
 - [`docs/PROTOCOL.md`](docs/PROTOCOL.md): how messages are encrypted and keys are managed, step by step.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): what runs where, what the server can see, and the threat model.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): what runs where, and what the server stores and can see.
+- [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md): what Palacan protects, against whom, and its declared limits.
 - [`docs/VERIFICATION.md`](docs/VERIFICATION.md): how to check the website, the proofs and the tests yourself.
 - [`SECURITY.md`](SECURITY.md): how to report a vulnerability.
 

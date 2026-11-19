@@ -16,13 +16,13 @@ export function suGitHub(percorso) {
 
 // [palacan-v4b] I PDF da scaricare: SOLO qui e nella pagina Documenti (/documenti). Solo in inglese, generati dai file
 // "fonti" del repository pubblico. pagine e kb devono corrispondere ai file in public/whitepapers (test v4b).
-export const DATA_DOCUMENTI = '2026-11-09';
+export const DATA_DOCUMENTI = '2026-11-19';
 export const DOCUMENTI = [
-  { key: 'whitepaper', file: '/whitepapers/palacan-security-whitepaper.pdf', pagine: 16, kb: 180, fonti: ['docs/PROTOCOL.md', 'docs/ARCHITECTURE.md', 'docs/VERIFICATION.md'] },
-  { key: 'protocol', file: '/whitepapers/palacan-protocol.pdf', pagine: 8, kb: 117, fonti: ['docs/PROTOCOL.md'] },
-  { key: 'architecture', file: '/whitepapers/palacan-architecture.pdf', pagine: 5, kb: 75, fonti: ['docs/ARCHITECTURE.md'] },
-  { key: 'verification', file: '/whitepapers/palacan-verification.pdf', pagine: 4, kb: 69, fonti: ['docs/VERIFICATION.md'] },
-  { key: 'policy', file: '/whitepapers/palacan-security-policy.pdf', pagine: 4, kb: 58, fonti: ['SECURITY.md'] },
+  { key: 'whitepaper', file: '/whitepapers/palacan-security-whitepaper.pdf', pagine: 26, kb: 490, fonti: ['docs/PROTOCOL.md', 'docs/ARCHITECTURE.md', 'docs/THREAT_MODEL.md', 'docs/VERIFICATION.md'] },
+  { key: 'protocol', file: '/whitepapers/palacan-protocol.pdf', pagine: 11, kb: 326, fonti: ['docs/PROTOCOL.md'] },
+  { key: 'architecture', file: '/whitepapers/palacan-architecture.pdf', pagine: 13, kb: 311, fonti: ['docs/ARCHITECTURE.md', 'docs/THREAT_MODEL.md'] },
+  { key: 'verification', file: '/whitepapers/palacan-verification.pdf', pagine: 4, kb: 201, fonti: ['docs/VERIFICATION.md'] },
+  { key: 'policy', file: '/whitepapers/palacan-security-policy.pdf', pagine: 4, kb: 165, fonti: ['SECURITY.md'] },
 ];
 
 const en = {

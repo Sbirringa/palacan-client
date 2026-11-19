@@ -42,6 +42,6 @@ describe('gruppi privati senza nome sul server (metadati A3.2a)', () => {
     expect(app).toContain("apiService.createRoom(currentWorkspaceId ? name : ''");
     expect(readFileSync('src/components/ContactsList.jsx', 'utf8')).toContain('creaStanzaSenzaNome(newRoomName');
     const dash = readFileSync('src/pages/Dashboard.jsx', 'utf8');
-    expect(dash).toContain("apiService.renameRoom(room.id, privato ? ' ' : value.trim(), authToken)");
+    expect(dash).toContain("if (!privato) await apiService.renameRoom(room.id, value.trim(), authToken)");
   });
 });

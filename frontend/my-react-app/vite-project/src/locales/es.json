@@ -186,6 +186,11 @@
     "backup_only_numbers_error": "No puede estar formada solo por números.",
     "backup_repeated_char_error": "No puede ser un único carácter repetido.",
     "backup_mismatch_error": "Las dos frases de seguridad no coinciden.",
+    "backup_rule_not_only_numbers": "No solo números",
+    "backup_rule_not_repeated": "No un único carácter repetido",
+    "backup_rule_match": "Las dos frases de seguridad coinciden",
+    "backup_rule_tip": "Consejo: elige una frase de 4-5 palabras fácil de recordar para ti pero difícil de adivinar. Lo que más cuenta es la longitud: mayúsculas, números y símbolos son opcionales.",
+    "group_rename_only_creator": "Solo quien creó el grupo puede cambiarle el nombre.",
     "backup_waiting": "Espera por favor...",
     "backup_save_button": "Guardar",
     "backup_recover_button": "Recuperar",
@@ -284,7 +289,14 @@
       "leave": "Salir de la conversación",
       "report": "Denunciar",
       "block": "Bloquear",
-      "unblock": "Desbloquear"
+      "unblock": "Desbloquear",
+      "verify_identity": "Verificar identidad",
+      "delete_conversation": "Eliminar conversación",
+      "delete_conversation_confirm": "¿Eliminar esta conversación? Seguirá visible solo para la otra persona.",
+      "leave_confirm": "¿Seguro que quieres salir de este grupo?",
+      "panel_title": "Opciones de la conversación",
+      "contact_removed": "Contacto eliminado",
+      "remove_contact_error": "Error al eliminar el contacto"
     },
     "info_panel": {
       "title": "Información de la conversación",
@@ -359,7 +371,8 @@
       "delete_for_all": "Para todos",
       "cancel": "Cancelar",
       "delete_aria": "Eliminar mensaje",
-      "delete_button": "Eliminar"
+      "delete_button": "Eliminar",
+      "retry": "Reintentar"
     },
     "list_item": {
       "default_room_name": "Conversación",
@@ -406,6 +419,7 @@
       "subtitle_with_room": "Invita a alguien a",
       "subtitle_generic": "Invita a alguien a esta conversación",
       "search_placeholder": "Buscar nombre de usuario…",
+      "exact_name_hint": "Escribe el nombre de usuario exacto de uno de tus contactos: la búsqueda no sugiere nombres parecidos.",
       "min_chars_hint": "Escribe al menos 2 caracteres para buscar.",
       "searching": "Buscando…",
       "no_users_found": "No se encontraron usuarios.",
@@ -453,6 +467,7 @@
       "accept_button": "Aceptar",
       "reject_button": "Rechazar",
       "search_placeholder": "Buscar por nombre de usuario...",
+      "exact_name_hint": "Escribe el nombre de usuario exacto: la búsqueda no sugiere nombres parecidos.",
       "find_people_label": "Encontrar personas",
       "no_users_found": "No se encontraron usuarios.",
       "sent_status": "Enviada",
@@ -554,7 +569,10 @@
       "identity_changed_unlock": "Entendido, desbloquear",
       "identity_changed_blocked": "Envío bloqueado: revisa el número de seguridad y confirma en el banner rojo.",
       "identity_changed_blocked_call": "Llamada bloqueada: revisa el número de seguridad y confirma en el banner rojo.",
-      "unsigned_devices": "{{count}} dispositivos de {{peer}} no están firmados por su clave principal: no recibirán tus mensajes hasta que {{peer}} los apruebe."
+      "unsigned_devices": "{{count}} dispositivos de {{peer}} no están firmados por su clave principal: no recibirán tus mensajes hasta que {{peer}} los apruebe.",
+      "contacts_list_aria": "Mis contactos",
+      "all_lists": "Todas",
+      "emoji_search": "Buscar emoji…"
     },
     "wrapper": {
       "not_authenticated": "No autenticado",
@@ -596,6 +614,35 @@
       "loading": "Cargando...",
       "unblock_success": "Usuario desbloqueado",
       "unblock_error": "Error al desbloquear"
+    },
+    "contacts_list": {
+      "title": "Mis contactos",
+      "empty": "Aún no hay contactos",
+      "remove": "Eliminar",
+      "removed": "Contacto eliminado",
+      "remove_error": "Error al eliminar el contacto"
+    },
+    "call_screen": {
+      "close": "Cerrar",
+      "no_calls": "Aún no hay llamadas",
+      "incoming_video": "Videollamada entrante…",
+      "incoming_voice": "Llamada entrante…",
+      "answer": "Responder",
+      "calling": "Llamando…",
+      "in_call": "En llamada",
+      "end_call": "Finalizar llamada",
+      "voice_call_aria": "Llamar",
+      "video_call_aria": "Videollamada"
+    },
+    "recovery_code_panel": {
+      "error": "Error al generar el código",
+      "copied": "Copiado",
+      "copy": "Copiar código"
+    },
+    "task_errors": {
+      "create": "Error al crear la tarea",
+      "status": "Error al actualizar el estado",
+      "delete": "Error al eliminar la tarea"
     }
   },
   "admin": {

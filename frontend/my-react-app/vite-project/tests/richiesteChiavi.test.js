@@ -29,9 +29,8 @@ afterEach(() => {
   _azzeraRichieste();
 });
 
-function chiavePropria(io, sid, stanza, quando) {
-  vi.setSystemTime(quando);
-  registraCreatore(io, sid, { utente: io, verifica: 'propria', stanza });
+function chiavePropria(io, sid, stanza, versione) {  // [palacan-m3b] versione dei membri quando la chiave e' nata
+  registraCreatore(io, sid, { utente: io, verifica: 'propria', stanza, versione });
 }
 
 describe('regole di inoltro', () => {
@@ -49,15 +48,16 @@ describe('regole di inoltro', () => {
 
   it('chiavi proprie: della stanza, nate dopo l\'ingresso di chi chiede, e che si hanno davvero', () => {
     vi.useFakeTimers();
-    chiavePropria('alice', 'prima', 'S', ORA - 60000); // nata prima che bob entrasse
-    chiavePropria('alice', 'dopo1', 'S', ORA + 1000);
-    chiavePropria('alice', 'dopo2', 'S', ORA + 2000);
-    chiavePropria('alice', 'altra', 'ALTRA', ORA + 3000); // altra stanza
-    chiavePropria('alice', 'persa', 'S', ORA + 4000); // non piu' tra le sessioni
+    chiavePropria('alice', 'prima', 'S', 2); // nata prima che bob entrasse (bob entra alla versione 3)
+    chiavePropria('alice', 'dopo1', 'S', 3);
+    chiavePropria('alice', 'dopo2', 'S', 4);
+    chiavePropria('alice', 'altra', 'ALTRA', 5); // altra stanza
+    chiavePropria('alice', 'persa', 'S', 6); // non piu' tra le sessioni
+    registraCreatore('alice', 'senzaVersione', { utente: 'alice', verifica: 'propria', stanza: 'S' }); // registrata prima di M3b: mai
     registraCreatore('alice', 'dicarol', { utente: 'carol', verifica: 'coerente', stanza: 'S', chiave: 'k' }); // di un terzo
     registraCreatore('alice', 'restituitaAdAlice', { utente: 'alice', verifica: 'restituita', stanza: 'S' }); // mai come propria
-    const sessioni = { prima: {}, dopo1: {}, dopo2: {}, altra: {}, dicarol: {}, restituitaAdAlice: {} };
-    const partecipanti = [{ username: 'alice' }, { username: 'bob', joined_at: ISO(ORA) }];
+    const sessioni = { prima: {}, dopo1: {}, dopo2: {}, altra: {}, senzaVersione: {}, dicarol: {}, restituitaAdAlice: {} };
+    const partecipanti = [{ username: 'alice' }, { username: 'bob', ingresso_versione: 3 }];
     const scelte = chiaviDaInoltrare({ io: 'alice', richiedente: 'bob', stanza: 'S', partecipanti, sessioniEntranti: sessioni });
     expect(scelte.sort()).toEqual(['dopo1', 'dopo2']);
   });
@@ -75,15 +75,15 @@ describe('regole di inoltro', () => {
     expect(scelte.sort()).toEqual(['diBob', 'diBobPrima']);
   });
 
-  it('niente chiavi a chi non e\' membro, proprie a chi non ha data di ingresso, niente a se stessi', () => {
+  it('niente chiavi a chi non e\' membro, proprie a chi non ha versione d\'ingresso, niente a se stessi', () => {
     vi.useFakeTimers();
-    chiavePropria('alice', 'k1', 'S', ORA + 1000);
+    chiavePropria('alice', 'k1', 'S', 4);
     const sessioni = { k1: {} };
     const base = { io: 'alice', stanza: 'S', sessioniEntranti: sessioni };
-    expect(chiaviDaInoltrare({ ...base, richiedente: 'eve', partecipanti: [{ username: 'bob', joined_at: ISO(ORA) }] })).toEqual([]);
+    expect(chiaviDaInoltrare({ ...base, richiedente: 'eve', partecipanti: [{ username: 'bob', ingresso_versione: 3 }] })).toEqual([]);
     expect(chiaviDaInoltrare({ ...base, richiedente: 'bob', partecipanti: [{ username: 'bob' }] })).toEqual([]);
-    expect(chiaviDaInoltrare({ ...base, richiedente: 'alice', partecipanti: [{ username: 'alice', joined_at: ISO(ORA) }] })).toEqual([]);
-    expect(chiaviDaInoltrare({ ...base, richiedente: 'bob', partecipanti: [{ username: 'bob', joined_at: ISO(ORA) }] })).toEqual(['k1']);
+    expect(chiaviDaInoltrare({ ...base, richiedente: 'alice', partecipanti: [{ username: 'alice', ingresso_versione: 3 }] })).toEqual([]);
+    expect(chiaviDaInoltrare({ ...base, richiedente: 'bob', partecipanti: [{ username: 'bob', ingresso_versione: 3 }] })).toEqual(['k1']);
   });
 });
 
@@ -195,7 +195,7 @@ const inoltro = (alice) => ({ eventType: 'm.forwarded_room_key', mittente: 'alic
 
 describe('giri completi (Olm vera)', () => {
   // alice crea una chiave della stanza (propria); se "diBob", alice ha anche una chiave creata da bob.
-  function scena({ bobEntrato = ORA - 3600000, chiaveDiBob = false, registroDiBob = true } = {}) {
+  function scena({ bobEntrato = 4, chiaveDiBob = false, registroDiBob = true } = {}) {  // [palacan-m3b] versione d'ingresso di bob; la chiave di alice nasce alla 5
     rubrica.clear();
     const alice = persona('alice');
     const bob = persona('bob');
@@ -209,7 +209,7 @@ describe('giri completi (Olm vera)', () => {
     };
     const diAlice = nuova();
     alice.entranti[diAlice.sid] = diAlice.copia;
-    registraCreatore('alice', diAlice.sid, { utente: 'alice', verifica: 'propria', stanza: 'S' });
+    registraCreatore('alice', diAlice.sid, { utente: 'alice', verifica: 'propria', stanza: 'S', versione: 5 });
     const out = { alice, bob, sid: diAlice.sid, cifrato: diAlice.u.encrypt('ciao dal passato') };
     if (chiaveDiBob) {
       const diBob = nuova();
@@ -220,7 +220,7 @@ describe('giri completi (Olm vera)', () => {
       out.cifratoBob = diBob.u.encrypt('mio messaggio perso');
     }
     out.rete = {
-      getRoomUsers: vi.fn(async () => [{ username: 'alice', joined_at: ISO(ORA - 7200000) }, { username: 'bob', joined_at: ISO(bobEntrato) }]),
+      getRoomUsers: vi.fn(async () => [{ username: 'alice', ingresso_versione: 2 }, { username: 'bob', ingresso_versione: bobEntrato }]),
     };
     return out;
   }
@@ -265,7 +265,7 @@ describe('giri completi (Olm vera)', () => {
 
   it('bob ritrova un suo messaggio (il registro lo sa suo): alice gli restituisce la chiave e l\'autore resta bob', async () => {
     vi.useFakeTimers();
-    const { alice, bob, sidBob, cifratoBob, rete } = scena({ chiaveDiBob: true, bobEntrato: ORA + 999999 });
+    const { alice, bob, sidBob, cifratoBob, rete } = scena({ chiaveDiBob: true, bobEntrato: 9 });
     expect(await gestisciEventoChiaveMembro(richiesta(), ambiente(alice, rete))).toBe(1); // solo quella di bob: entrato "dopo"
     segnaRichiesta('S');
     const attesa = { 'stanza:S': [{ messageId: 'm1', roomId: 'S', cipherBody: cifratoBob }] };
@@ -298,7 +298,7 @@ describe('giri completi (Olm vera)', () => {
 
   it('chi e\' entrato dopo la nascita della chiave non la riceve', async () => {
     vi.useFakeTimers();
-    const { alice, rete } = scena({ bobEntrato: ORA + 60000 });
+    const { alice, rete } = scena({ bobEntrato: 6 });
     expect(await gestisciEventoChiaveMembro(richiesta(), ambiente(alice, rete))).toBe(0);
     expect(alice.inviati).toEqual([]);
   });
