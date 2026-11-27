@@ -46,7 +46,7 @@ const en = {
       ] },
       { key: 'olm', title: 'Olm and Megolm, with vodozemac', paragraphs: [
         'We did not invent our own cryptography. Palacan uses Olm for conversations between devices and Megolm for chats and groups, through vodozemac, the audited Rust implementation used by the Matrix ecosystem.',
-        'Keys change continuously: someone who stole a key today could not read your past messages. The key of a chat is replaced after 100 messages or 7 days, and whenever a device leaves the chat.',
+        'Keys change continuously: someone who stole a key today could not read your past messages. The key of a chat is replaced after 50 messages or 24 hours, and whenever a device leaves the chat.',
       ] },
       { key: 'pq', title: 'Ready for quantum computers', paragraphs: [
         'Someone could record encrypted traffic today and try to decrypt it in the future with a quantum computer. To prevent this, every chat key travels inside a second, post-quantum envelope (ML-KEM-768). To read it, an attacker would have to break both the classical and the post-quantum encryption.',
@@ -87,7 +87,7 @@ const en = {
         'If you use Palacan privately, nobody administers your account. In a company workspace there is an administrator, but administering and reading are separate by design, not by promise.',
       ],
       canTitle: 'An administrator can', can: ['Create and manage employee accounts', 'Assign roles', 'Manage the workspace and its tasks'],
-      cannotTitle: 'An administrator cannot', cannot: ['Read conversations', 'See who sent a message', 'Recover users\' keys or passphrases'],
+      cannotTitle: 'An administrator cannot', cannot: ['Read conversations', 'Recover users\' keys or passphrases'],
       after: 'The keys are not on the server, so an administrator has no way to open a conversation, even if they wanted to.',
     },
   },
@@ -180,7 +180,7 @@ const en = {
       policy: { title: 'Security policy', description: 'How to report a vulnerability, what is in scope, the rules for testing and which versions are supported.' },
     },
     originTitle: 'Where these documents come from',
-    origin: 'The cover of each PDF names the commit of the public repository it was generated from and its source files. The documents are in English only. If a PDF and the files on GitHub ever differ, the files on GitHub are the reference.',
+    origin: 'The cover of each PDF shows the date of its version and the files of the public repository it was generated from. The documents are in English only. If a PDF and the files on GitHub ever differ, the files on GitHub are the reference.',
   },
 };
 
@@ -205,7 +205,7 @@ const it = {
       ] },
       { key: 'olm', title: 'Olm e Megolm, con vodozemac', paragraphs: [
         'Non abbiamo inventato una crittografia nostra. Palacan usa Olm per le conversazioni tra dispositivi e Megolm per le chat e i gruppi, tramite vodozemac, l\'implementazione in Rust con audit pubblico usata dall\'ecosistema Matrix.',
-        'Le chiavi cambiano di continuo: chi rubasse una chiave oggi non potrebbe leggere i tuoi messaggi passati. La chiave di una chat si sostituisce dopo 100 messaggi o 7 giorni, e ogni volta che un dispositivo esce dalla chat.',
+        'Le chiavi cambiano di continuo: chi rubasse una chiave oggi non potrebbe leggere i tuoi messaggi passati. La chiave di una chat si sostituisce dopo 50 messaggi o 24 ore, e ogni volta che un dispositivo esce dalla chat.',
       ] },
       { key: 'pq', title: 'Pronto per i computer quantistici', paragraphs: [
         'Qualcuno potrebbe registrare oggi il traffico cifrato e provare a decifrarlo in futuro con un computer quantistico. Per impedirlo, ogni chiave di chat viaggia dentro una seconda busta, post-quantum (ML-KEM-768). Per leggerla bisognerebbe rompere sia la cifratura classica sia quella post-quantum.',
@@ -246,7 +246,7 @@ const it = {
         'Se usi Palacan da privato, nessuno amministra il tuo account. In uno spazio aziendale c\'è un amministratore, ma amministrare e leggere sono separati per progettazione, non per promessa.',
       ],
       canTitle: 'Un amministratore può', can: ['Creare e gestire gli account dei dipendenti', 'Assegnare ruoli', 'Gestire lo spazio aziendale e le sue attività'],
-      cannotTitle: 'Un amministratore non può', cannot: ['Leggere le conversazioni', 'Vedere chi ha mandato un messaggio', 'Recuperare chiavi o passphrase degli utenti'],
+      cannotTitle: 'Un amministratore non può', cannot: ['Leggere le conversazioni', 'Recuperare chiavi o passphrase degli utenti'],
       after: 'Le chiavi non sono sul server, quindi un amministratore non ha modo di aprire una conversazione, nemmeno volendo.',
     },
   },
@@ -339,7 +339,7 @@ const it = {
       policy: { title: 'Politica di sicurezza', description: 'Come segnalare una vulnerabilità, cosa rientra nel perimetro, le regole per i test e quali versioni sono supportate.' },
     },
     originTitle: 'Da dove vengono questi documenti',
-    origin: 'La copertina di ogni PDF indica il commit del repository pubblico da cui è stato generato e i suoi file sorgente. I documenti sono solo in inglese. Se un PDF e i file su GitHub dovessero differire, fanno fede i file su GitHub.',
+    origin: 'La copertina di ogni PDF indica la data della versione e i file del repository pubblico da cui è stato generato. I documenti sono solo in inglese. Se un PDF e i file su GitHub dovessero differire, fanno fede i file su GitHub.',
   },
 };
 
@@ -364,7 +364,7 @@ const fr = {
       ] },
       { key: 'olm', title: 'Olm et Megolm, avec vodozemac', paragraphs: [
         'Nous n\'avons pas inventé notre propre cryptographie. Palacan utilise Olm pour les conversations entre appareils et Megolm pour les discussions et les groupes, via vodozemac, l\'implémentation en Rust auditée utilisée par l\'écosystème Matrix.',
-        'Les clés changent en permanence : quelqu\'un qui volerait une clé aujourd\'hui ne pourrait pas lire vos messages passés. La clé d\'une discussion est remplacée après 100 messages ou 7 jours, et chaque fois qu\'un appareil quitte la discussion.',
+        'Les clés changent en permanence : quelqu\'un qui volerait une clé aujourd\'hui ne pourrait pas lire vos messages passés. La clé d\'une discussion est remplacée après 50 messages ou 24 heures, et chaque fois qu\'un appareil quitte la discussion.',
       ] },
       { key: 'pq', title: 'Prêt pour les ordinateurs quantiques', paragraphs: [
         'Quelqu\'un pourrait enregistrer aujourd\'hui le trafic chiffré et tenter de le déchiffrer plus tard avec un ordinateur quantique. Pour l\'empêcher, chaque clé de discussion voyage dans une deuxième enveloppe, post-quantique (ML-KEM-768). Pour la lire, il faudrait casser à la fois le chiffrement classique et le chiffrement post-quantique.',
@@ -405,7 +405,7 @@ const fr = {
         'Si vous utilisez Palacan à titre personnel, personne n\'administre votre compte. Dans un espace d\'entreprise il y a un administrateur, mais administrer et lire sont séparés par conception, pas par promesse.',
       ],
       canTitle: 'Un administrateur peut', can: ['Créer et gérer les comptes des employés', 'Attribuer des rôles', 'Gérer l\'espace d\'entreprise et ses tâches'],
-      cannotTitle: 'Un administrateur ne peut pas', cannot: ['Lire les conversations', 'Voir qui a envoyé un message', 'Récupérer les clés ou phrases secrètes des utilisateurs'],
+      cannotTitle: 'Un administrateur ne peut pas', cannot: ['Lire les conversations', 'Récupérer les clés ou phrases secrètes des utilisateurs'],
       after: 'Les clés ne sont pas sur le serveur : un administrateur n\'a donc aucun moyen d\'ouvrir une conversation, même s\'il le voulait.',
     },
   },
@@ -498,7 +498,7 @@ const fr = {
       policy: { title: 'Politique de sécurité', description: 'Comment signaler une vulnérabilité, ce qui entre dans le périmètre, les règles pour les tests et les versions prises en charge.' },
     },
     originTitle: 'D\'où viennent ces documents',
-    origin: 'La couverture de chaque PDF indique le commit du dépôt public à partir duquel il a été généré et ses fichiers sources. Les documents sont uniquement en anglais. Si un PDF et les fichiers sur GitHub diffèrent, ce sont les fichiers sur GitHub qui font foi.',
+    origin: 'La couverture de chaque PDF indique la date de la version et les fichiers du dépôt public à partir desquels il a été généré. Les documents sont uniquement en anglais. Si un PDF et les fichiers sur GitHub diffèrent, ce sont les fichiers sur GitHub qui font foi.',
   },
 };
 
@@ -523,7 +523,7 @@ const es = {
       ] },
       { key: 'olm', title: 'Olm y Megolm, con vodozemac', paragraphs: [
         'No hemos inventado una criptografía propia. Palacan usa Olm para las conversaciones entre dispositivos y Megolm para los chats y los grupos, mediante vodozemac, la implementación en Rust auditada que usa el ecosistema Matrix.',
-        'Las claves cambian continuamente: quien robara una clave hoy no podría leer tus mensajes anteriores. La clave de un chat se sustituye tras 100 mensajes o 7 días, y cada vez que un dispositivo sale del chat.',
+        'Las claves cambian continuamente: quien robara una clave hoy no podría leer tus mensajes anteriores. La clave de un chat se sustituye tras 50 mensajes o 24 horas, y cada vez que un dispositivo sale del chat.',
       ] },
       { key: 'pq', title: 'Preparado para los ordenadores cuánticos', paragraphs: [
         'Alguien podría grabar hoy el tráfico cifrado e intentar descifrarlo en el futuro con un ordenador cuántico. Para impedirlo, cada clave de chat viaja dentro de un segundo sobre, poscuántico (ML-KEM-768). Para leerla habría que romper tanto el cifrado clásico como el poscuántico.',
@@ -564,7 +564,7 @@ const es = {
         'Si usas Palacan a título personal, nadie administra tu cuenta. En un espacio de empresa hay un administrador, pero administrar y leer están separados por diseño, no por promesa.',
       ],
       canTitle: 'Un administrador puede', can: ['Crear y gestionar las cuentas de los empleados', 'Asignar roles', 'Gestionar el espacio de empresa y sus tareas'],
-      cannotTitle: 'Un administrador no puede', cannot: ['Leer las conversaciones', 'Ver quién ha enviado un mensaje', 'Recuperar las claves o frases de contraseña de los usuarios'],
+      cannotTitle: 'Un administrador no puede', cannot: ['Leer las conversaciones', 'Recuperar las claves o frases de contraseña de los usuarios'],
       after: 'Las claves no están en el servidor, así que un administrador no tiene forma de abrir una conversación, aunque quisiera.',
     },
   },
@@ -657,7 +657,7 @@ const es = {
       policy: { title: 'Política de seguridad', description: 'Cómo informar de una vulnerabilidad, qué entra en el alcance, las reglas para las pruebas y qué versiones tienen soporte.' },
     },
     originTitle: 'De dónde vienen estos documentos',
-    origin: 'La portada de cada PDF indica el commit del repositorio público del que se generó y sus archivos fuente. Los documentos están solo en inglés. Si un PDF y los archivos de GitHub llegaran a diferir, los archivos de GitHub son la referencia.',
+    origin: 'La portada de cada PDF indica la fecha de la versión y los archivos del repositorio público de los que se generó. Los documentos están solo en inglés. Si un PDF y los archivos de GitHub llegaran a diferir, los archivos de GitHub son la referencia.',
   },
 };
 
@@ -682,7 +682,7 @@ const de = {
       ] },
       { key: 'olm', title: 'Olm und Megolm, mit vodozemac', paragraphs: [
         'Wir haben keine eigene Kryptografie erfunden. Palacan nutzt Olm für Gespräche zwischen Geräten und Megolm für Chats und Gruppen, über vodozemac, die geprüfte Rust-Implementierung, die auch im Matrix-Ökosystem verwendet wird.',
-        'Die Schlüssel wechseln ständig: Wer heute einen Schlüssel stiehlt, kann deine früheren Nachrichten nicht lesen. Der Schlüssel eines Chats wird nach 100 Nachrichten oder 7 Tagen ersetzt und jedes Mal, wenn ein Gerät den Chat verlässt.',
+        'Die Schlüssel wechseln ständig: Wer heute einen Schlüssel stiehlt, kann deine früheren Nachrichten nicht lesen. Der Schlüssel eines Chats wird nach 50 Nachrichten oder 24 Stunden ersetzt und jedes Mal, wenn ein Gerät den Chat verlässt.',
       ] },
       { key: 'pq', title: 'Bereit für Quantencomputer', paragraphs: [
         'Jemand könnte heute verschlüsselten Datenverkehr aufzeichnen und ihn später mit einem Quantencomputer zu entschlüsseln versuchen. Um das zu verhindern, reist jeder Chat-Schlüssel in einem zweiten, Post-Quanten-Umschlag (ML-KEM-768). Um ihn zu lesen, müsste man sowohl die klassische als auch die Post-Quanten-Verschlüsselung brechen.',
@@ -723,7 +723,7 @@ const de = {
         'Wenn du Palacan privat nutzt, verwaltet niemand dein Konto. In einem Unternehmensbereich gibt es einen Administrator, aber Verwalten und Lesen sind durch das Design getrennt, nicht durch ein Versprechen.',
       ],
       canTitle: 'Ein Administrator kann', can: ['Konten der Mitarbeitenden anlegen und verwalten', 'Rollen vergeben', 'Den Unternehmensbereich und seine Aufgaben verwalten'],
-      cannotTitle: 'Ein Administrator kann nicht', cannot: ['Gespräche lesen', 'Sehen, wer eine Nachricht geschickt hat', 'Schlüssel oder Passphrasen der Nutzer wiederherstellen'],
+      cannotTitle: 'Ein Administrator kann nicht', cannot: ['Gespräche lesen', 'Schlüssel oder Passphrasen der Nutzer wiederherstellen'],
       after: 'Die Schlüssel liegen nicht auf dem Server, deshalb kann ein Administrator ein Gespräch nicht öffnen, selbst wenn er wollte.',
     },
   },
@@ -816,7 +816,7 @@ const de = {
       policy: { title: 'Sicherheitsrichtlinie', description: 'Wie du eine Schwachstelle meldest, was dazugehört, die Regeln für Tests und welche Versionen unterstützt werden.' },
     },
     originTitle: 'Woher diese Dokumente kommen',
-    origin: 'Auf dem Deckblatt jedes PDFs stehen der Commit des öffentlichen Repositorys, aus dem es erzeugt wurde, und seine Quelldateien. Die Dokumente gibt es nur auf Englisch. Sollten ein PDF und die Dateien auf GitHub einmal abweichen, gelten die Dateien auf GitHub.',
+    origin: 'Auf dem Deckblatt jedes PDFs stehen das Datum der Version und die Dateien des öffentlichen Repositorys, aus denen es erzeugt wurde. Die Dokumente gibt es nur auf Englisch. Sollten ein PDF und die Dateien auf GitHub einmal abweichen, gelten die Dateien auf GitHub.',
   },
 };
 

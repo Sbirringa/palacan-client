@@ -122,8 +122,8 @@ Inside a company the organisation is **declared**, because the admin manages it:
 - **Keys and backup.** Public keys and signatures, the number of prekeys left, the size of the encrypted backup and
   its version number, and the creation time that each device signs into its post-quantum prekeys
   ([`PROTOCOL.md`](PROTOCOL.md), section 4).
-- **Push notifications.** If the user turns them on, the server stores the browser's push subscription, and the push
-  service of the browser's vendor sees when a notification is delivered to that browser.
+- **Push notifications** are turned off: the server accepts no push subscription, so no browser vendor's push service
+  is involved.
 - **Reports.** When a user reports someone, the report (who reported whom, the reason, the optional description, and
   the chat and message concerned) is sent to the server on purpose, so that it can be reviewed.
 - **Company metadata** as listed in section 3.2.

@@ -103,7 +103,7 @@ Every chat (one-to-one or group) uses **Megolm**:
 
 - each sender has an outbound Megolm session per chat; every message is encrypted and **signed** with the session
   key, so a member who only knows the ratchet key cannot write in someone else's name;
-- the session is replaced after **100 messages** or **7 days**, and whenever a device leaves the chat or membership
+- the session is replaced after **50 messages** or **24 hours**, and whenever a device leaves the chat or membership
   changes. A device that has left does not receive the new session.
 
 The Megolm session key (the **room key**) is sent to **each signed device** of each member over **Olm**, inside a

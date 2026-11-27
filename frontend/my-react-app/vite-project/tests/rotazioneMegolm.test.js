@@ -69,7 +69,7 @@ describe('L3a - rotazione delle sessioni Megolm di invio', () => {
     expect(shouldRotateOutboundSessionByAge('alice_l3', stanza, SETTE_GIORNI), 'la sessione nuova ruoterebbe di nuovo').toBe(false);
   });
 
-  it('collegamenti: prima di condividere, l\'app controlla anche il numero di messaggi (100)', () => {
+  it('collegamenti: prima di condividere, l\'app controlla anche il numero di messaggi (50)', () => {
     const app = readFileSync('src/App.jsx', 'utf8');
     const inizio = app.indexOf('const ensureRoomKeyShared = useCallback(');
     const fine = app.indexOf('const peers = (Array.isArray(users) ? users : []).filter(', inizio);
@@ -77,6 +77,6 @@ describe('L3a - rotazione delle sessioni Megolm di invio', () => {
     expect(fine).toBeGreaterThan(inizio);
     const tratto = app.slice(inizio, fine);
     expect(tratto, 'ensureRoomKeyShared non ruota per numero di messaggi').toContain('olmService.shouldRotateOutboundSessionByMessages(');
-    expect(tratto).toContain('ROOM_KEY_MAX_MESSAGES = 100');
+    expect(tratto).toContain('ROOM_KEY_MAX_MESSAGES = 50');  // [palacan-zap_correzioni]
   });
 });

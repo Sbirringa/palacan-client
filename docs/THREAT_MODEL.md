@@ -45,7 +45,7 @@ If you find that any statement here is wrong, please tell us: see [`SECURITY.md`
 | Malicious server | Is not told who is in contact or in a chat with whom (personal accounts) | Contacts, requests and blocks only on the device; private chats opened with a token derived from a secret only members know; sealed boxes delivered anonymously (section 7) |
 | Malicious server | Cannot serve modified website code without detection, **for users of the Palacan Verifica extension** | Reproducible build, fingerprint list signed with the hybrid release key, checked by the extension at every page load ([`VERIFICATION.md`](VERIFICATION.md)) |
 | Future quantum attacker | Recorded room keys, sealed boxes and invitations stay secret | Hybrid X25519 + ML-KEM-768 envelopes, hybrid Ed25519 + ML-DSA-65 signatures; proven in ProVerif (models 1–3) |
-| Thief of a device's state | Earlier messages stay secret; security returns after key rotation | Forward secrecy of Olm and Megolm, Megolm rotation every 100 messages or 7 days, post-quantum prekey renewal every 7 days; proven in ProVerif (models 4–6) |
+| Thief of a device's state | Earlier messages stay secret; security returns after key rotation | Forward secrecy of Olm and Megolm, Megolm rotation every 50 messages or 24 hours, post-quantum prekey renewal every 7 days; proven in ProVerif (models 4–6) |
 | Reader of the browser's files | Cannot read keys or the local history | Everything is encrypted with a non-extractable device key (section 11) |
 | Other users | Cannot read or join a chat without being invited; cannot write in someone else's name | Room keys go only to the signed devices of members; every Megolm message is signed by its sender's session |
 | Company admin | Cannot read employees' messages | Company chats are end-to-end encrypted like all others. An admin who resets a password and signs in gets a new, unsigned device, which receives no room keys; replacing the employee's identity shows an identity-change warning to every contact |
@@ -71,12 +71,13 @@ These limits are known and declared. Some are common to every messenger; others 
   read or forge them.
 - **Metadata that remains.** Traffic analysis is not prevented. The server sees which account looks up which exact username, which accounts download
   each other's public keys, when accounts and devices are connected and from which IP address (not stored, but seen
-  while delivering), the number and size of messages in a chat, that a call happens in a chat, and push notification
-  timing for users who turn them on. The hosting provider and the TURN relay see IP addresses. See
+  while delivering), the number and size of messages in a chat, and that a call happens in a chat. The hosting provider and the TURN relay see IP addresses. See
   [`ARCHITECTURE.md`](ARCHITECTURE.md), section 3.4.
 - **Company workspaces declare their organisation.** The server knows employees, departments and their members,
   company contacts and roles. The sender of a company message is stored sealed to the company's key, so the company
-  admin can see who sent each message (never its content).
+  admin can see who sent each message (never its content). The admin also chooses the temporary password of a new
+  employee account: until the employee signs in for the first time, the admin could sign in in their place, so
+  employees should check their safety numbers with their contacts after their first sign-in.
 - **Reports are explicit.** When a user reports someone, what the report contains is sent to the server on purpose.
 - **Browsers without IndexedDB** run in a reduced mode with weaker local protection of keys.
 - **The server code is not public.** You can check everything that protects content and everything the app sends, but

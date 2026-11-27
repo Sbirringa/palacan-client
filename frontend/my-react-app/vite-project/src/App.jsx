@@ -1248,10 +1248,10 @@ const checkKeysHealth = useCallback(
          chiave. Stesso identico meccanismo di rotazione gia' usato sopra:
          pulisce la sessione attuale, la riga sotto (dentro il lucchetto)
          ne creera' una nuova da zero. */
-      const ROOM_KEY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 giorni
+      const ROOM_KEY_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 ore  [palacan-zap_correzioni] (prima 7 giorni): rinnovo post-quantum piu' frequente
       if (olmService.shouldRotateOutboundSessionByAge(username, normalizedRoom, ROOM_KEY_MAX_AGE_MS)) {
         console.log(
-          `🔄 [DIAG-KEY] Sessione Megolm per room=${normalizedRoom} piu' vecchia di 7 giorni, rotazione periodica`
+          `🔄 [DIAG-KEY] Sessione Megolm per room=${normalizedRoom} piu' vecchia di 24 ore, rotazione periodica`
         );
         olmService.clearOutboundGroupSession(username, normalizedRoom);
         delete roomKeySharedWithRef.current[normalizedRoom];
@@ -1259,7 +1259,7 @@ const checkKeysHealth = useCallback(
 
       // [palacan-l3a] rotazione anche per numero di messaggi (come Matrix): una chiave rubata vale al massimo 100
       // messaggi. Stesso meccanismo: si butta la sessione, sotto (dentro il lucchetto) ne nasce una nuova.
-      const ROOM_KEY_MAX_MESSAGES = 100;
+      const ROOM_KEY_MAX_MESSAGES = 50;  // [palacan-zap_correzioni] (prima 100): ogni sessione nuova arriva in una busta post-quantum fresca
       if (olmService.shouldRotateOutboundSessionByMessages(username, normalizedRoom, ROOM_KEY_MAX_MESSAGES)) {
         console.log(`🔄 [DIAG-KEY] Sessione Megolm per room=${normalizedRoom} arrivata a ${ROOM_KEY_MAX_MESSAGES} messaggi, rotazione`);
         olmService.clearOutboundGroupSession(username, normalizedRoom);

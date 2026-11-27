@@ -2508,6 +2508,8 @@ const WorkspaceAdminPanel = ({
               value={userSearchQuery}
               onChange={(e) => setUserSearchQuery(e.target.value)}
               placeholder={t('dashboard.admin_panel.search_user_placeholder')}
+              name="cerca_dipendente"
+              autoComplete="off"
               className={`w-full rounded-2xl border ${T.border} ${T.elevated} px-4 py-2.5 text-sm ${T.text} outline-none transition-colors duration-150 focus:border-[#14B8A6]/40`}
             />
             <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
@@ -2664,6 +2666,8 @@ const AddFriendPanel = ({ roomId, roomName, onClose, onSearch, onInvite, showToa
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('dashboard.add_friend_panel.search_placeholder')}
+          name="cerca_utente"
+          autoComplete="off"
           className={`w-full bg-transparent text-sm ${T.text} outline-none placeholder:${T.textFaint}`}
         />
         {searching && <Loader2 size={14} className={`${T.textFaint} animate-spin shrink-0`} />}
@@ -2987,6 +2991,8 @@ const IncomingContactRequestsPanel = ({ requests, onClose, onAccept, onReject, o
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('dashboard.contact_requests.search_placeholder')}
+          name="cerca_richieste"
+          autoComplete="off"
           className={`w-full bg-transparent text-sm ${T.text} outline-none placeholder:${T.textFaint}`}
         />
         {searching && <Loader2 size={14} className={`${T.textFaint} animate-spin shrink-0`} />}
@@ -3981,6 +3987,8 @@ const ChatLayout = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('dashboard.chat_layout.search_placeholder')}
+              name="cerca_chat"
+              autoComplete="off"
               className={`w-full bg-transparent text-sm ${T.text} outline-none placeholder:${T.textFaint}`}
             />
             {searchQuery && (
