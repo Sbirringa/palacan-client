@@ -163,6 +163,7 @@
     "password_label": "Password",
     "username_placeholder_login": "Tu nombre de usuario",
     "username_placeholder_register": "Elige un nombre de usuario",
+    "username_rules": "Sin espacios. De 3 a 50 caracteres entre: letras minúsculas sin acentos (a-z), números (0-9), punto (.), guion (-) y guion bajo (_). El primer carácter debe ser una letra o un número. Ejemplo: mario.rossi",
     "password_placeholder_login": "Tu contraseña",
     "password_placeholder_register": "Crea una contraseña segura",
     "confirm_password_label": "Confirmar contraseña",

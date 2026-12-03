@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { SCHEMA_NOME_UTENTE_HTML } from '../utils/nomeUtente';  // [palacan-dic7]
 import {
   X,
   Building2,
@@ -182,7 +183,9 @@ export default function WorkspaceActivationWizard({
                 id="workspace-username"
                 type="text"
                 value={enterpriseUsername}
-                onChange={(e) => setEnterpriseUsername(e.target.value)}
+                onChange={(e) => setEnterpriseUsername(isActivationMode ? e.target.value.toLowerCase() : e.target.value)}
+                pattern={isActivationMode ? SCHEMA_NOME_UTENTE_HTML : undefined /* [palacan-dic7] attivazione = nome NUOVO dell'amministratore */}
+                title={isActivationMode ? t('account.username_rules') : undefined}
                 placeholder={isActivationMode ? t('workspace.username_placeholder_activation') : t('workspace.username_placeholder_login')}
                 autoComplete="username"
                 disabled={loading}

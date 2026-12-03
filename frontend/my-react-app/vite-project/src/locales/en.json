@@ -163,6 +163,7 @@
     "password_label": "Password",
     "username_placeholder_login": "Your username",
     "username_placeholder_register": "Choose a username",
+    "username_rules": "No spaces. 3 to 50 characters from: lowercase letters without accents (a-z), digits (0-9), dot (.), hyphen (-) and underscore (_). The first character must be a letter or a digit. Example: mario.rossi",
     "password_placeholder_login": "Your password",
     "password_placeholder_register": "Create a secure password",
     "confirm_password_label": "Confirm password",

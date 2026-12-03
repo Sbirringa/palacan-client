@@ -4,6 +4,7 @@ import { X, User, KeyRound, Loader2, ArrowRight, CheckCircle2, AlertCircle, Shie
 import * as apiService from '../apiService';
 import { useTranslation } from 'react-i18next';
 import PasswordRequirementsChecklist, { isPasswordValid } from './PasswordRequirementsChecklist';
+import { nomeUtenteValido } from '../utils/nomeUtente';  // [palacan-dic7]
 import { BRAND, SPETTRO, FONT, FONT_MONO, FONT_IMPORT, Wordmark } from './palacanBrand';
 
 // ============================================================
@@ -204,6 +205,7 @@ export default function UnifiedAuthCard({
   const handleSubmit = (e) => {
     if (e?.preventDefault) e.preventDefault();
     if (isLoginView) { onLogin(e); return; }
+    if (!nomeUtenteValido(loginUser)) return;  // [palacan-dic7] nome non ammesso: niente registrazione (anche con Invio)
     onRegister(e);
   };
 
@@ -389,13 +391,19 @@ export default function UnifiedAuthCard({
                 id="consumer-username"
                 type="text"
                 value={loginUser}
-                onChange={(e) => setLoginUser(e.target.value)}
+                onChange={(e) => setLoginUser(isLoginView ? e.target.value : e.target.value.toLowerCase()) /* [palacan-dic7] registrazione: minuscole */}
                 onKeyDown={handleKeyDown}
                 placeholder={isLoginView ? t('account.username_placeholder_login') : t('account.username_placeholder_register')}
                 autoComplete="username"
                 disabled={loading}
                 className={CLASSE_CAMPO}
               />
+              {/* [palacan-dic7] regola dei nomi nuovi: solo in registrazione e solo se il nome scritto non va bene */}
+              {!isLoginView && loginUser && !nomeUtenteValido(loginUser) && (
+                <p className="mt-2 text-xs leading-relaxed" style={{ color: BRAND.nebbia }}>
+                  {t('account.username_rules')}
+                </p>
+              )}
             </div>
 
             <div>
@@ -454,7 +462,7 @@ export default function UnifiedAuthCard({
               disabled={
                 loading ||
                 !isOlmReady ||
-                (!isLoginView && (!isPasswordValid(loginPass) || loginPass !== registerPasswordConfirm))
+                (!isLoginView && (!nomeUtenteValido(loginUser) || !isPasswordValid(loginPass) || loginPass !== registerPasswordConfirm))  // [palacan-dic7]
               }
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}

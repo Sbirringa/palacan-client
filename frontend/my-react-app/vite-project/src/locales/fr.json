@@ -163,6 +163,7 @@
     "password_label": "Password",
     "username_placeholder_login": "Ton nom d'utilisateur",
     "username_placeholder_register": "Choisis un nom d'utilisateur",
+    "username_rules": "Pas d'espaces. De 3 à 50 caractères parmi : lettres minuscules sans accents (a-z), chiffres (0-9), point (.), tiret (-) et tiret bas (_). Le premier caractère doit être une lettre ou un chiffre. Exemple : mario.rossi",
     "password_placeholder_login": "Ton mot de passe",
     "password_placeholder_register": "Crée un mot de passe sécurisé",
     "confirm_password_label": "Confirmer le mot de passe",

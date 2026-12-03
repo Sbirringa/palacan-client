@@ -19,6 +19,7 @@ import * as olmService from '../olmService';
 import { useTheme } from '../contexts/ThemeContext.jsx';
 import AdminApp from '../admin/AdminApp.jsx';
 import { useTranslation } from 'react-i18next';
+import { SCHEMA_NOME_UTENTE_HTML } from '../utils/nomeUtente';  // [palacan-dic7]
 import i18n from '../i18n';
 import '../styles/palacan-tema.css';
 import { eGruppoPrivato, imparaNomeStanza } from '../utils/nomiStanze';  // [palacan-metadati-a3.2a]
@@ -2447,7 +2448,9 @@ const WorkspaceAdminPanel = ({
             <form onSubmit={handleCreateEmployee} className="space-y-2.5">
               <input
                 autoComplete="username" required value={newEmpUser}
-                onChange={(e) => setNewEmpUser(e.target.value)}
+                onChange={(e) => setNewEmpUser(e.target.value.toLowerCase())}
+                pattern={SCHEMA_NOME_UTENTE_HTML /* [palacan-dic7] nome NUOVO del dipendente: il browser blocca l'invio se non va bene */}
+                title={t('account.username_rules')}
                 placeholder={t('dashboard.admin_panel.username_placeholder')}
                 className={`w-full rounded-2xl border ${T.border} ${T.elevated} px-4 py-2.5 text-sm ${T.text} outline-none transition-colors duration-150 focus:border-[#14B8A6]/40`}
               />
