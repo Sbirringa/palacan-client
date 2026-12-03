@@ -379,7 +379,10 @@ export default function UnifiedAuthCard({
         </div>
 
         <div className="relative px-7 pb-8 pt-7">
-          <div className="space-y-5">
+          {/* [palacan-dic5] campi dentro un <form>: senza, Chrome scrive in console "Password field is not contained in a
+              form" e stampa il campo password CON il suo valore. Il form non invia niente da solo (preventDefault): l'invio
+              resta quello di sempre, dal pulsante e dal tasto Invio (handleKeyDown). */}
+          <form className="space-y-5" onSubmit={(e) => e.preventDefault()} noValidate>
             <div>
               <Etichetta htmlFor="consumer-username" icona={User}>{t('account.username_label')}</Etichetta>
               <input
@@ -442,7 +445,7 @@ export default function UnifiedAuthCard({
                 <span>{t('account.preparing')}…</span>
               </div>
             )}
-          </div>
+          </form>
 
           <div className="mt-8 flex flex-col gap-2.5">
             <PulsantePrimario
