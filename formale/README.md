@@ -28,7 +28,7 @@ qualcuno ruba lo stato delle chiavi: cosa resta protetto, cosa no e cosa lo ripa
 | Modello | Proprietà | Risultato atteso |
 |---|---|---|
 | `4_megolm_ratchet.pv` | **Megolm** (la chiave della chat). Chi ottiene lo stato del mittente all'indice 2 non legge i messaggi di prima: il passo del ratchet è a senso unico. | dimostrata |
-| | Con quello stato legge i messaggi successivi **della stessa sessione**. Per questo la sessione cambia ogni 100 messaggi o 7 giorni (L3a). | attacco trovato |
+| | Con quello stato legge i messaggi successivi **della stessa sessione**. Per questo la sessione cambia ogni 50 messaggi o 24 ore (L3a, L3a2). | attacco trovato |
 | | Dopo la rotazione i messaggi nuovi sono di nuovo segreti. | dimostrata |
 | | Un dispositivo destinatario rubato legge la cronologia che aveva già ricevuto: è il comportamento di Megolm, ed è un limite dichiarato. | attacco trovato |
 | | Quando un dispositivo sparisce, la sessione nuova non gli arriva e non legge più niente (L3b). | dimostrata |
@@ -121,6 +121,7 @@ Impronte: ML-DSA-65 `b17eb99909ede552…`, ed25519 `laOmhJxypCT8…`.
 | Passo | Garanzia |
 |---|---|
 | **L3a** (`2541689`) | La chiave Megolm della chat cambia anche dopo 100 messaggi, e anche per le sessioni senza data di creazione. |
+| **L3a2** (`c4bfe45`) | Rotazione più stretta: la chiave Megolm cambia ogni 50 messaggi o 24 ore (prima 100 messaggi o 7 giorni). |
 | **L3b** (`4d26089`) | Quando sparisce un dispositivo, la chiave cambia: il dispositivo uscito non legge i messaggi nuovi. Nessuna chiave agli utenti disattivati. |
 
 ### L4 – Sai con chi parli

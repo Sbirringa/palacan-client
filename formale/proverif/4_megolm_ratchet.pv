@@ -7,7 +7,7 @@
        ha solo il mittente (chi riceve ha la chiave pubblica);
      - la chiave della sessione arriva ai destinatari dentro Olm (qui: canale privato; Olm e la busta ML-KEM sono
        dimostrati nei modelli 1-3);
-     - rotazione (L3a: 100 messaggi o 7 giorni; L3b: un dispositivo sparisce): sessione nuova, stato e chiave di
+     - rotazione (L3a: 50 messaggi o 24 ore, L3a2; L3b: un dispositivo sparisce): sessione nuova, stato e chiave di
        firma nuovi, condivisa solo con i dispositivi rimasti.
    Attaccante: rete e server (Dolev-Yao). In FASE 1 ruba:
      - sessione A: una fotografia dello stato del MITTENTE all'indice 2 (per esempio dalla memoria);

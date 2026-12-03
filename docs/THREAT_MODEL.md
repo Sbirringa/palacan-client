@@ -96,6 +96,17 @@ Palacan's guarantees rely on:
   protection against a first-contact attack;
 - the release key staying with its holder.
 
+**Lattice results of December 2026.** On 1 December 2026 Anthropic published theoretical results on structured
+lattices, the family of problems behind ML-KEM and ML-DSA. According to the papers and the first public analyses, the
+main result is a quantum algorithm that is asymptotically faster on some of these problems but, at the key sizes used
+in practice, far slower than the attacks already known; a signature scheme that was not standardised (HAWK, not used by
+Palacan) was broken. This does not change Palacan's guarantees today: messages are protected only by symmetric
+cryptography, every post-quantum protection is hybrid (recorded keys stay secret as long as X25519 **or** ML-KEM-768
+holds; a signature is valid only if Ed25519 **and** ML-DSA-65 both verify), and the parameter sets are ML-KEM-768 and
+ML-DSA-65, not the smallest ones. Envelopes and signatures carry a version, so another post-quantum algorithm (for
+example one not based on structured lattices) can be added without breaking existing chats, if standards bodies
+recommend it.
+
 ## 6. How this model is checked
 
 - **Formal models** (ProVerif): post-quantum envelope, hybrid signature, Megolm and Olm ratchets, prekey renewal after
@@ -106,5 +117,8 @@ Palacan's guarantees rely on:
 - **Manual review** of every server route that touches user or company data, for cross-account and cross-workspace
   access.
 
-Next steps: an automated web security scan (OWASP ZAP) on a test environment, a systematic check that the code matches
-the formal models, and an independent review.
+- **Automated web security scan** (OWASP ZAP, November 2026) of the API on a local test environment with a real
+  PostgreSQL database, also as a signed-in user; the findings were fixed. **Static analysis** (GitHub CodeQL) of the
+  public code on every change.
+
+Next steps: a systematic check that the code matches the formal models, and an independent review.

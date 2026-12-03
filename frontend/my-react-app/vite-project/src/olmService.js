@@ -334,7 +334,7 @@ function safeLocalStorageSet(key, value) {
   try {
     localStorage.setItem(key, value);
   } catch (e) {
-    console.error(`❌ localStorage set fallita per ${key}:`, e);
+    console.error('❌ localStorage set fallita per %s:', key, e);  // [palacan-dic1] eccezione mirata approvata: solo il log, testo fisso
   }
 }
 

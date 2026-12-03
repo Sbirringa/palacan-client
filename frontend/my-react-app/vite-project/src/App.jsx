@@ -350,6 +350,11 @@ export const getLastReadKey = (username, roomId) => `last_read_${username}_${roo
    al file). Stesso stile di getLastReadKey. ─────────────────────────── */
 export const getCurrentRoomKey = (username) => `current_room_${username}`;
 
+/* [palacan-dic1] cosa si salva della stanza aperta: SOLO l'id. Prima si salvava l'oggetto intero, nome della chat
+   compreso, in chiaro in localStorage (CodeQL: "Clear text storage of sensitive information"). Il ripristino usa
+   gia' solo l'id e prende il resto dall'elenco delle stanze. */
+export const statoStanzaDaSalvare = (room) => JSON.stringify({ id: room?.id ?? null });
+
 /* ── v1.10-X: helper puri per riconoscere un messaggio ottimistico ancora
    non confermato dal server — fuori dal layer crypto, nessuna logica Olm/
    Megolm coinvolta. L'id temporaneo è generato in handleSendMessage con
@@ -3082,7 +3087,7 @@ const checkKeysHealth = useCallback(
           setMessages((prev) => [
             ...prev,
             {
-              id: `system-${Date.now()}-${Math.random()}`,
+              id: `system-${nuovoIdProvvisorio()}`,  // [palacan-dic1] casuale (crypto), senza l'ora
               text: `${memberUsername} si è unito alla chat`,
               sender: null,
               type: 'system',
@@ -3128,7 +3133,7 @@ const checkKeysHealth = useCallback(
 
         if (systemText && roomId && incomingRoomId && String(roomId) === String(incomingRoomId)) {
           const messageId =
-            data.id != null ? String(data.id) : `system-${Date.now()}-${Math.random()}`;
+            data.id != null ? String(data.id) : `system-${nuovoIdProvvisorio()}`;  // [palacan-dic1]
 
           setMessages((prev) => {
             if (prev.some((m) => String(m.id) === messageId)) return prev;
@@ -3932,14 +3937,14 @@ const checkKeysHealth = useCallback(
       hasSkippedInitialRoomClearRef.current = true;
       if (currentRoom?.id) {
         try {
-          localStorage.setItem(getCurrentRoomKey(username), JSON.stringify(currentRoom));
+          localStorage.setItem(getCurrentRoomKey(username), statoStanzaDaSalvare(currentRoom));  // [palacan-dic1]
         } catch (_) {}
       }
       return;
     }
 try {
       if (currentRoom?.id) {
-        localStorage.setItem(getCurrentRoomKey(username), JSON.stringify(currentRoom));
+        localStorage.setItem(getCurrentRoomKey(username), statoStanzaDaSalvare(currentRoom));  // [palacan-dic1]
         window.__roomDiag && window.__roomDiag(`SALVATA stanza "${currentRoom.name || currentRoom.id}" per ${username}`);
       } else {
         localStorage.removeItem(getCurrentRoomKey(username));

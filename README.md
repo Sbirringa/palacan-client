@@ -39,7 +39,7 @@ This repository contains **only the code that runs on your device**: the Palacan
 
 License: **all rights reserved**. You may only read and verify this code (see `LICENSE`).
 
-Exported from the development repository, commit `c4bfe45` (2026-11-27).
+Exported from the development repository, commit `69b824c` (2026-12-03).
 
 ## Why the server code is not here
 
