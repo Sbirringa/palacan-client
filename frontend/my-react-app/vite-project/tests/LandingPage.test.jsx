@@ -72,7 +72,7 @@ describe('LandingPage — contenuto chiave reale', () => {
 
   it('mostra la sezione open source con il codice vero', () => {
     renderLanding();
-    expect(screen.getByText('Real code, not promises.')).toBeInTheDocument();
+    expect(screen.getByText("Don't trust us. Read the code.")).toBeInTheDocument();  // [palacan-dic17]
     expect(screen.getByRole('tab', { name: 'Messages' })).toBeInTheDocument();
   });
 

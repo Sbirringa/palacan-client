@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion, useAnimationControls } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
@@ -9,9 +9,9 @@ import {
   MessageJourney,
   CodeExplainer,
   MagneticButton,
-  RatchetSymbol,
-} from './HomeExperience.jsx';
-import { BRAND, SPETTRO, FONT, FONT_MONO, FONT_IMPORT, Wordmark, PalacanIcon, LanguageSwitcher, FragmentText, FragmentCluster, CursorePremium, SfondoPalacan, useInViewSicuro } from './palacanBrand';
+} from './HomeExperience.jsx';  // [palacan-dic15] senza RatchetSymbol: la stella sola rubava spazio
+import { aggiungiPadding } from '../utils/paddingMessaggi';  // [palacan-dic16] lo stesso padding dell'app, nella demo del database
+import { BRAND, SPETTRO, FONT, FONT_MONO, FONT_IMPORT, Wordmark, PalacanIcon, LanguageSwitcher, FragmentText, SfondoPalacan, useInViewSicuro } from './palacanBrand';  // [palacan-dic8] senza CursorePremium
 import { useTesti } from './testiHome';
 
 // ============================================================
@@ -184,14 +184,19 @@ function Header({ isOlmReady, onShowPersonalRegister, onShowPersonalLogin }) {
 }
 
 // ------------------------------------------------------------ il database cifrato
-// Il visitatore scrive un messaggio; viene cifrato DAVVERO nel suo
-// browser (AES-GCM, Web Crypto) con una chiave che esiste solo in
-// questa pagina. Nella tabella compare il testo cifrato reale.
-// "Con la tua chiave" lo decifra davvero: solo la sua riga torna
-// parole, le altre (altre conversazioni, altre chiavi) restano chiuse.
-// Colonne: solo quelle confermate nel codice di Palacan
-// (sendToServer({ room_id, ciphertext, sender }), Message.room_id).
+// [palacan-dic16] "Scrivi un messaggio" mostra cosa conserva DAVVERO il database per una chat privata
+// (docs/ARCHITECTURE.md, 3.1 e 3.3): un codice casuale della chat e il messaggio cifrato. Chi l'ha scritto e
+// quando NON esistono: il server non li conserva. Le colonne hanno nomi che chiunque capisce (Chat, Mittente,
+// Orario, Messaggio, in 5 lingue), non i nomi interni del database. Il messaggio del visitatore segue i passi veri:
+//   1. il testo; 2. allungato a 256 byte con aggiungiPadding (lo stesso codice dell'app);
+//   3. cifrato DAVVERO nel browser (AES-256-GCM, Web Crypto, chiave che esiste solo in questa pagina;
+//      nell'app la cifratura e' Megolm); 4. la riga nel database.
+// Tutte le righe hanno la stessa lunghezza: il padding nasconde quanto e' lungo un messaggio.
+// "Apri con la tua chiave" decifra davvero la sua riga; le altre restano chiuse (chiavi che la pagina non ha).
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const COLONNE = ['chat', 'sender', 'time', 'message'];
+const VUOTE = new Set(['sender', 'time']);
+const SEQ_INIZIALE = 1040;
 
 const cryptoDisponibile = () => typeof window !== 'undefined' && window.isSecureContext && !!window.crypto?.subtle;
 
@@ -211,7 +216,18 @@ async function cifra(chiave, testo) {
   const tutto = new Uint8Array(iv.length + ct.length);
   tutto.set(iv);
   tutto.set(ct, iv.length);
-  return { b64: aBase64(tutto), iv, ct };
+  return tutto;
+}
+
+async function decifra(chiave, tutto) {
+  const chiaro = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: tutto.slice(0, 12) }, chiave, tutto.slice(12));
+  return new TextDecoder().decode(chiaro);
+}
+
+// codice casuale della chat: non dice niente di chi ci scrive
+function idChat() {
+  const b = window.crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
 // Testo cifrato che "si deposita": caratteri casuali che si fermano uno a uno
@@ -226,7 +242,7 @@ function CifratoCheSiDeposita({ valore }) {
     let passo = 0;
     const totale = valore.length;
     const id = setInterval(() => {
-      passo += Math.max(2, Math.ceil(totale / 18));
+      passo += Math.max(4, Math.ceil(totale / 18));
       const fermi = valore.slice(0, passo);
       let resto = '';
       for (let i = passo; i < totale; i += 1) resto += BASE64[Math.floor(Math.random() * 64)];
@@ -235,127 +251,100 @@ function CifratoCheSiDeposita({ valore }) {
     }, 40);
     return () => clearInterval(id);
   }, [valore, reduce]);
-  return <span style={{ wordBreak: 'break-all' }}>{mostrato}</span>;
+  return <>{mostrato}</>;
 }
 
 const MESSAGGI_ALTRI = ['·', '··', '···']; // mai mostrati: servono solo a produrre testo cifrato reale
-const MITTENTI_ALTRI = ['maya', 'leo.nord', 'nightowl']; // mai mostrati: vengono cifrati come il resto
 
-// ============================================================
-// INTERRUTTORE ONESTA' — "tutto cifrato" (mittente, stanza, orario,
-// messaggio) descrive il database DOPO la minimizzazione dei
-// metadati. Finche' il backend non la fa davvero, la build di
-// produzione mostra solo la colonna ciphertext (l'unica oggi
-// illeggibile per il server).
-//  - sviluppo (npm run dev): tutto cifrato, per lavorare al design
-//  - produzione: attivare con VITE_METADATI_NASCOSTI=true in
-//    .env.production SOLO quando il backend nasconde i metadati
-// ============================================================
-function metadatiNascosti() {
-  try {
-    const env = import.meta.env || {};
-    return Boolean(env.DEV) || env.VITE_METADATI_NASCOSTI === 'true';
-  } catch {
-    return false;
+// Una riga: il codice casuale della chat, il messaggio cifrato; mittente e orario assenti.
+// Il testo passa da aggiungiPadding come nell'app.
+async function nuovaRiga(messaggio, tua, seq) {
+  const chiave = await nuovaChiave();
+  const allungato = aggiungiPadding(JSON.stringify({ body: messaggio }));
+  const byte = await cifra(chiave, allungato);
+  return { id: `r${seq}`, seq, room: idChat(), b64: aBase64(byte), byte, chiave, tua, lunghezzaTesto: new TextEncoder().encode(messaggio).length, allungato: new TextEncoder().encode(allungato).length };
+}
+
+function ValoreNullo({ etichetta }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11.5px]" style={{ fontFamily: FONT_MONO }}>
+      <span style={{ color: 'rgba(141,143,160,0.55)' }}>—</span>
+      <span className="truncate" style={{ fontFamily: FONT, color: 'rgba(157,180,255,0.75)', fontSize: 11 }}>{etichetta}</span>
+    </span>
+  );
+}
+
+function CorpoCifrato({ riga, nuova, aperto }) {
+  if (aperto != null) {
+    return (
+      <span className="block min-w-0 truncate text-[13px]" style={{ fontFamily: FONT, color: BRAND.luce }}>
+        <FragmentText text={aperto} seme={`apri-${riga.id}`} passo={0.02} />
+      </span>
+    );
   }
-}
-const TUTTO_CIFRATO = metadatiNascosti();
-const COLONNE = TUTTO_CIFRATO ? ['sender', 'room_id', 'sent_at', 'ciphertext'] : ['ciphertext'];
-
-function uuidCasuale() {
-  return window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-}
-
-// Cella cifrata: un'impronta di 6 quadratini calcolata dai byte e il testo cifrato su una
-// riga sola, che sfuma a destra invece di andare a capo.
-const IMPRONTA = ['#9DB4FF', '#B9C6FF', '#D8D6EE', '#F3E3CF', '#FFD2A6', '#FFC58A'];
-function CellaTesto({ cella, tua, nuova }) {
-  const b = cella.byte;
-  return (
-    <span role="cell" className="flex min-w-0 items-center gap-2.5" title={cella.b64}>
-      <span className="flex shrink-0 gap-[2px]" aria-hidden="true">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <span
-            key={i}
-            className="h-[9px] w-[4px] rounded-[1px]"
-            style={{ background: IMPRONTA[b[i * 3] % IMPRONTA.length], opacity: tua ? 0.55 + (b[i * 3 + 1] / 255) * 0.45 : 0.18 + (b[i * 3 + 1] / 255) * 0.3 }}
-          />
-        ))}
-      </span>
-      <span
-        className="block min-w-0 flex-1 overflow-hidden whitespace-nowrap text-[12px]"
-        style={{
-          fontFamily: FONT_MONO,
-          color: tua ? 'rgba(255,214,176,0.95)' : 'rgba(174,178,198,0.5)',
-          WebkitMaskImage: 'linear-gradient(90deg, #000 78%, transparent)',
-          maskImage: 'linear-gradient(90deg, #000 78%, transparent)',
-        }}
-      >
-        {nuova ? <CifratoCheSiDeposita valore={cella.b64} /> : cella.b64}
-      </span>
-    </span>
-  );
-}
-
-// Forma d'onda del testo cifrato: una barra per byte, alta in proporzione al valore.
-// E' un'impronta visiva unica di quei byte; sotto, il base64 in piccolo.
-function CellaOnda({ cella, principale, tua, nuova }) {
-  const reduce = useReducedMotion();
-  const byte = cella.byte;
-  const n = Math.min(principale ? 56 : 22, byte.length);
-  const passo = 4;
-  const id = useMemo(() => `onda${Math.random().toString(36).slice(2, 9)}`, []);
-  return (
-    <span role="cell" className="flex min-w-0 flex-col gap-1.5" title={cella.b64}>
-      <svg viewBox={`0 0 ${n * passo} 22`} preserveAspectRatio="none" className="block h-[22px] w-full" aria-hidden="true">
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor={tua ? BRAND.ghiaccio : 'rgba(157,180,255,0.55)'} />
-            <stop offset="1" stopColor={tua ? BRAND.ambra : 'rgba(255,197,138,0.45)'} />
-          </linearGradient>
-          <clipPath id={`${id}c`}>
-            {nuova && !reduce ? (
-              <motion.rect x="0" y="0" height="22" initial={{ width: 0 }} animate={{ width: n * passo }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} />
-            ) : (
-              <rect x="0" y="0" height="22" width={n * passo} />
-            )}
-          </clipPath>
-        </defs>
-        <g clipPath={`url(#${id}c)`} fill={`url(#${id})`} opacity={tua ? 1 : 0.7}>
-          {Array.from({ length: n }, (_, i) => {
-            const h = 2 + (byte[i] / 255) * 20;
-            return <rect key={i} x={i * passo} y={22 - h} width={passo * 0.55} height={h} rx="0.8" />;
-          })}
-        </g>
-      </svg>
-      <span
-        className={principale ? 'block min-w-0 break-all text-[10.5px] leading-relaxed' : 'block min-w-0 truncate text-[10.5px]'}
-        style={{ fontFamily: FONT_MONO, color: tua ? 'rgba(255,197,138,0.85)' : 'rgba(141,143,160,0.55)' }}
-      >
-        {nuova ? <CifratoCheSiDeposita valore={cella.b64} /> : cella.b64}
-      </span>
-    </span>
-  );
-}
-
-function CellaCifrata({ valore, principale, tua }) {
   return (
     <span
-      role="cell"
-      title={valore}
-      className={principale ? 'block min-w-0 leading-relaxed' : 'block min-w-0 truncate'}
-      style={{ color: tua ? (principale ? BRAND.ambra : 'rgba(255,197,138,0.8)') : principale ? 'rgba(255,197,138,0.45)' : 'rgba(157,180,255,0.45)' }}
+      className="block min-w-0 overflow-hidden whitespace-nowrap text-[12px]"
+      title={riga.b64}
+      style={{
+        fontFamily: FONT_MONO,
+        color: riga.tua ? 'rgba(255,214,176,0.95)' : 'rgba(174,178,198,0.5)',
+        WebkitMaskImage: 'linear-gradient(90deg, #000 75%, transparent)',
+        maskImage: 'linear-gradient(90deg, #000 75%, transparent)',
+      }}
     >
-      <CifratoCheSiDeposita valore={valore} />
+      {nuova ? <CifratoCheSiDeposita valore={riga.b64.slice(0, 90)} /> : riga.b64.slice(0, 90)}
     </span>
   );
 }
 
-function DatabaseCifrato({ t, nome }) {
+// I quattro passi del viaggio del messaggio, che si accendono uno dopo l'altro
+function PassiCifratura({ v, passo, anteprima }) {
+  const reduce = useReducedMotion();
+  const dettagli = [
+    anteprima ? `"${anteprima.testo.length > 18 ? `${anteprima.testo.slice(0, 18)}…` : anteprima.testo}"` : '—',
+    anteprima ? `${anteprima.lunghezzaTesto} → ${anteprima.allungato} B` : '256 B',
+    anteprima ? anteprima.b64.slice(0, 14) : 'AES-256-GCM',
+    anteprima ? v.savedDetail : v.dbName,
+  ];
+  return (
+    <ol className="mx-auto mt-8 grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label={v.stepsLabel}>
+      {v.steps.map((s, i) => {
+        const acceso = passo > i;
+        const attivo = passo === i + 1;
+        return (
+          <motion.li
+            key={s.t}
+            className="relative flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl px-3.5 py-3"
+            animate={{
+              background: acceso ? 'rgba(157,180,255,0.07)' : 'rgba(243,241,236,0.02)',
+              boxShadow: attivo ? `inset 0 0 0 1px ${BRAND.ghiaccio}, 0 0 28px rgba(157,180,255,0.2)` : `inset 0 0 0 1px ${acceso ? 'rgba(157,180,255,0.3)' : C.bordo}`,
+            }}
+            transition={{ duration: reduce ? 0 : 0.35 }}
+          >
+            <span className="flex items-center gap-2 text-[10.5px] uppercase" style={{ fontFamily: FONT_MONO, letterSpacing: '0.08em', color: acceso ? BRAND.ghiaccio : 'rgba(141,143,160,0.7)' }}>
+              <span className="flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-full text-[9.5px]" style={{ background: acceso ? BRAND.ghiaccio : 'rgba(243,241,236,0.06)', color: acceso ? BRAND.abisso : C.tenue }}>{i + 1}</span>
+              <span className="truncate">{s.t}</span>
+            </span>
+            <span className="text-[12.5px] leading-snug" style={{ color: acceso ? C.testo : C.tenue, fontWeight: 300 }}>{s.d}</span>
+            <span className="truncate text-[11px]" style={{ fontFamily: FONT_MONO, color: acceso ? BRAND.ambra : 'rgba(141,143,160,0.45)' }}>{dettagli[i]}</span>
+            {i === 1 && anteprima && acceso && (
+              <span className="mt-1 flex h-[4px] w-full overflow-hidden rounded-full" style={{ background: 'rgba(243,241,236,0.06)' }} aria-hidden="true">
+                <span style={{ width: `${Math.max(3, (anteprima.lunghezzaTesto / anteprima.allungato) * 100)}%`, background: BRAND.luce }} />
+                <motion.span initial={{ width: 0 }} animate={{ width: `${100 - Math.max(3, (anteprima.lunghezzaTesto / anteprima.allungato) * 100)}%` }} transition={{ duration: reduce ? 0 : 0.6 }} style={{ background: 'rgba(157,180,255,0.45)' }} />
+              </span>
+            )}
+          </motion.li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function DatabaseCifrato({ t }) {
   const v = t.vault;
   const reduce = useReducedMotion();
   const ref = useRef(null);
-  const visto = useInViewSicuro(ref, { amount: 0.25 });
   const giaVisto = useInViewSicuro(ref, { amount: 0.25, once: true });
   const disponibile = cryptoDisponibile();
   const [testo, setTesto] = useState('');
@@ -363,78 +352,77 @@ function DatabaseCifrato({ t, nome }) {
   const scossa = useAnimationControls();
   const campoRef = useRef(null);
   const [focusCampo, setFocusCampo] = useState(false);
-  const [fase, setFase] = useState('pronto'); // pronto | scompone | viaggia | deposita
+  const [passo, setPasso] = useState(0); // 0 pronto, 1 testo, 2 padding, 3 cifrato, 4 salvato
+  const [anteprima, setAnteprima] = useState(null);
   const [ultima, setUltima] = useState(null);
-  const [scansione, setScansione] = useState(0);
-  const contatore = useRef(0);
-  const nomeRef = useRef(nome);
-  nomeRef.current = nome;
-
-  // una sola chiave per riga (come una conversazione), un IV nuovo per ogni campo
-  const nuovaRiga = async (messaggio, tua, mittente) => {
-    const chiave = await nuovaChiave();
-    const campi = { sender: mittente, room_id: uuidCasuale(), sent_at: new Date().toISOString(), ciphertext: messaggio };
-    const celle = {};
-    let byte = 0;
-    for (const col of COLONNE) {
-      const c = await cifra(chiave, campi[col]);
-      const tutti = new Uint8Array(c.iv.length + c.ct.length);
-      tutti.set(c.iv);
-      tutti.set(c.ct, c.iv.length);
-      celle[col] = { b64: c.b64, byte: tutti };
-      if (col === 'ciphertext') byte = tutti.length;
-    }
-    contatore.current += 1;
-    return { id: `r${contatore.current}`, celle, byte, tua };
-  };
+  const [aperti, setAperti] = useState({}); // id riga -> testo decifrato
+  const seq = useRef(SEQ_INIZIALE);
+  const tabellaRef = useRef(null);
 
   useEffect(() => {
     if (!disponibile) return undefined;
     let vivo = true;
     (async () => {
       const altri = [];
-      for (const [i, m] of MESSAGGI_ALTRI.entries()) altri.push(await nuovaRiga(`${m}${i}${Math.random()}`, false, MITTENTI_ALTRI[i]));
+      for (const m of MESSAGGI_ALTRI) {
+        seq.current += 1;
+        altri.unshift(await nuovaRiga(`${m}${Math.random()}`, false, seq.current));
+      }
       if (vivo) setRighe(altri);
     })();
     return () => { vivo = false; };
   }, [disponibile]);
 
-  // il server "prova a leggere": una scansione periodica che non trova nulla
-  useEffect(() => {
-    if (!TUTTO_CIFRATO || reduce || !visto) return undefined;
-    const id = setInterval(() => setScansione((n) => n + 1), 5200);
-    return () => clearInterval(id);
-  }, [reduce, visto]);
+  const occupato = passo > 0 && passo < 4;
+  const tua = righe.find((r) => r.tua);
 
   const onInvia = async () => {
-    if (fase !== 'pronto' || !disponibile) return;
+    if (occupato || !disponibile) return;
     const messaggio = testo.trim().slice(0, 120);
     if (!messaggio) {
-      // campo vuoto: nessun invio, il campo "vibra" e prende il focus
       campoRef.current?.focus();
       if (!reduce) scossa.start({ x: [0, -8, 7, -5, 3, 0], transition: { duration: 0.45 } });
       return;
     }
     const pausa = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
-    setFase('scompone');
-    const riga = await nuovaRiga(messaggio, true, nomeRef.current || v.you);
-    await pausa(650);
-    setFase('viaggia');
+    seq.current += 1;
+    const riga = await nuovaRiga(messaggio, true, seq.current);
+    setAperti({});
+    setAnteprima({ ...riga, testo: messaggio });
+    setPasso(1);
+    await pausa(700);
+    setPasso(2);
     await pausa(900);
-    setRighe((prec) => [riga, ...prec].slice(0, 5));
+    setPasso(3);
+    // sul telefono la tabella e' sotto: la porta in vista prima che arrivi la riga
+    tabellaRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+    await pausa(900);
+    setRighe((prec) => [riga, ...prec.filter((r) => !r.tua)].slice(0, 4));
     setUltima(riga.id);
-    setFase('deposita');
+    setPasso(4);
     setTesto('');
-    await pausa(900);
-    setFase('pronto');
   };
 
-  const griglia = TUTTO_CIFRATO ? '30px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.9fr)' : '30px minmax(0,1fr)';
-  const campiTotali = righe.length * COLONNE.length;
+  const apriOChiudi = async () => {
+    if (!tua) return;
+    if (aperti[tua.id] != null) {
+      setAperti({});
+      return;
+    }
+    try {
+      const chiaro = JSON.parse(await decifra(tua.chiave, tua.byte));
+      setAperti({ [tua.id]: chiaro.body });
+    } catch {
+      setAperti({});
+    }
+  };
+
+  const griglia = 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2.3fr)';
+  const lunghezzaRiga = righe[0]?.byte.length;
 
   return (
-    <section ref={ref} className="overflow-hidden px-6 py-20 sm:py-24" style={{ fontFamily: FONT }}>
-      <div className="mx-auto max-w-4xl">
+    <section ref={ref} className="overflow-hidden px-4 py-20 sm:px-6 sm:py-24" style={{ fontFamily: FONT }}>
+      <div className="mx-auto max-w-5xl">
         <div className="mx-auto max-w-3xl text-center">
           <span className="text-[11px] uppercase" style={{ color: C.tenue, letterSpacing: '0.2em' }}>{v.eyebrow}</span>
           <h2 className="mt-4 text-[28px] leading-[1.08] sm:text-[42px]" style={{ fontWeight: 300, letterSpacing: '-0.035em', textWrap: 'balance' }}>{v.title}</h2>
@@ -445,83 +433,52 @@ function DatabaseCifrato({ t, nome }) {
           <p className="mt-10 text-center text-sm" style={{ color: C.tenue }}>{v.noCrypto}</p>
         ) : (
           <>
-            {/* 1. scrivi */}
+            {/* scrivi */}
             <div className="mx-auto mt-9 flex max-w-2xl flex-col gap-3 sm:flex-row">
               <motion.div className="flex flex-1" animate={scossa}>
-              <motion.div
-                className="relative flex h-14 flex-1 items-center overflow-hidden rounded-full px-6"
-                style={{ background: BRAND.grafite }}
-                animate={{
-                  boxShadow:
-                    fase === 'scompone'
+                <motion.div
+                  className="relative flex h-14 flex-1 items-center overflow-hidden rounded-full px-6"
+                  style={{ background: BRAND.grafite }}
+                  animate={{
+                    boxShadow: occupato
                       ? `inset 0 0 0 1px ${BRAND.ghiaccio}, 0 0 40px rgba(157,180,255,0.25)`
                       : focusCampo
                         ? 'inset 0 0 0 1px rgba(157,180,255,0.55), 0 0 32px rgba(157,180,255,0.12)'
                         : `inset 0 0 0 1px ${BRAND.lineaForte}, 0 0 0 rgba(0,0,0,0)`,
-                }}
-                transition={{ duration: 0.4 }}
-              >
-                <input
-                  ref={campoRef}
-                  value={fase === 'pronto' || fase === 'deposita' ? testo : ''}
-                  onChange={(e) => setTesto(e.target.value.slice(0, 120))}
-                  onKeyDown={(e) => { if (e.key === 'Enter') onInvia(); }}
-                  placeholder={fase === 'pronto' || fase === 'deposita' ? v.placeholder : ''}
-                  aria-label={v.placeholder}
-                  maxLength={120}
-                  disabled={fase === 'scompone' || fase === 'viaggia'}
-                  onFocus={() => setFocusCampo(true)}
-                  onBlur={() => setFocusCampo(false)}
-                  className="h-full w-full bg-transparent text-[15px] outline-none focus:outline-none"
-                  style={{ color: C.testo, fontFamily: FONT, outline: 'none', boxShadow: 'none', border: 0, caretColor: BRAND.ghiaccio }}
-                />
-                {fase === 'scompone' && (
-                  <span className="pointer-events-none absolute inset-y-0 left-6 right-6 flex items-center text-[15px]" style={{ color: C.testo }} aria-hidden="true">
-                    <FragmentText text={testo.trim()} cifrato seme={`invio-${contatore.current}`} passo={0.012} />
-                  </span>
-                )}
+                  }}
+                  transition={{ duration: 0.4 }}
+                >
+                  <input
+                    ref={campoRef}
+                    value={occupato ? '' : testo}
+                    onChange={(e) => setTesto(e.target.value.slice(0, 120))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') onInvia(); }}
+                    placeholder={occupato ? '' : v.placeholder}
+                    aria-label={v.placeholder}
+                    maxLength={120}
+                    disabled={occupato}
+                    onFocus={() => setFocusCampo(true)}
+                    onBlur={() => setFocusCampo(false)}
+                    className="h-full w-full bg-transparent text-[15px] outline-none focus:outline-none"
+                    style={{ color: C.testo, fontFamily: FONT, outline: 'none', boxShadow: 'none', border: 0, caretColor: BRAND.ghiaccio }}
+                  />
+                  {occupato && anteprima && (
+                    <span className="pointer-events-none absolute inset-y-0 left-6 right-6 flex items-center overflow-hidden whitespace-nowrap text-[15px]" style={{ color: C.testo }} aria-hidden="true">
+                      <FragmentText text={anteprima.testo} cifrato={passo >= 3} seme={`invio-${anteprima.id}`} passo={0.012} />
+                    </span>
+                  )}
+                </motion.div>
               </motion.div>
-              </motion.div>
-              <MagneticButton primary onClick={onInvia} disabled={fase !== 'pronto'}>{v.send}</MagneticButton>
+              <MagneticButton primary onClick={onInvia} disabled={occupato}>{v.send}</MagneticButton>
             </div>
 
-            {/* 2. il fascio */}
-            <div className="relative mx-auto h-12 w-px" aria-hidden="true">
-              <div className="absolute inset-0" style={{ background: BRAND.linea }} />
-              <motion.div
-                className="absolute inset-x-0 top-0"
-                style={{ background: `linear-gradient(180deg, transparent, ${BRAND.ghiaccio})`, boxShadow: `0 0 12px ${BRAND.ghiaccio}` }}
-                initial={false}
-                animate={{ height: fase === 'viaggia' || fase === 'deposita' ? '100%' : '0%', opacity: fase === 'viaggia' ? 1 : 0 }}
-                transition={{ duration: fase === 'viaggia' ? 0.85 : 0.6, ease: [0.87, 0, 0.13, 1] }}
-              />
-              <AnimatePresence>
-                {fase === 'viaggia' && (
-                  <motion.div
-                    className="absolute left-1/2 top-0 -translate-x-1/2"
-                    initial={{ y: -14, opacity: 0, scale: 0.6 }}
-                    animate={{ y: 34, opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.4, filter: 'blur(6px)' }}
-                    transition={{ duration: 0.85, ease: [0.87, 0, 0.13, 1] }}
-                  >
-                    <FragmentCluster seme={`db-${contatore.current}`} larghezza={60} altezza={22} n={18} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            <PassiCifratura v={v} passo={passo} anteprima={anteprima} />
 
-            {/* 3. il database: la camera "atterra" sulla tabella */}
-            <div className="relative" style={{ perspective: 1400 }}>
+            {/* il database: com'e' davvero */}
+            <div ref={tabellaRef} className="relative mt-8" style={{ perspective: 1400, scrollMarginBottom: 24 }}>
+              <div aria-hidden="true" className="pointer-events-none absolute -inset-16 rounded-[70px]" style={{ background: 'radial-gradient(55% 55% at 50% 30%, rgba(157,180,255,0.1), transparent 70%)' }} />
               <motion.div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-16 rounded-[70px]"
-                animate={{ opacity: fase === 'deposita' ? 1 : 0.55 }}
-                transition={{ duration: 0.8 }}
-                style={{ background: 'radial-gradient(55% 55% at 50% 30%, rgba(157,180,255,0.12), transparent 70%)' }}
-              />
-              {/* cornice con profilo spettrale */}
-              <motion.div
-                className="relative rounded-[28px] p-px"
+                className="relative rounded-[24px] p-px"
                 style={{
                   background: 'linear-gradient(135deg, rgba(157,180,255,0.45), rgba(243,241,236,0.07) 38%, rgba(243,241,236,0.04) 62%, rgba(255,197,138,0.4))',
                   boxShadow: '0 70px 160px rgba(0,0,0,0.6), 0 0 80px rgba(157,180,255,0.06)',
@@ -531,81 +488,45 @@ function DatabaseCifrato({ t, nome }) {
                 animate={giaVisto || reduce ? { rotateX: 0, y: 0, opacity: 1 } : { rotateX: 18, y: 40, opacity: 0 }}
                 transition={{ duration: 1.3, ease: [0.16, 1, 0.3, 1] }}
               >
-                <div className="relative overflow-hidden rounded-[27px]" style={{ background: 'linear-gradient(180deg, rgba(20,22,33,0.94), rgba(9,10,16,0.97))' }}>
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-40" style={{ background: 'radial-gradient(70% 100% at 50% 0%, rgba(157,180,255,0.08), transparent)' }} />
-
-                  {/* barra superiore */}
-                  <div className="relative flex flex-wrap items-center justify-between gap-3 px-6 py-4" style={{ borderBottom: `1px solid ${C.bordo}` }}>
+                <div className="relative overflow-hidden rounded-[23px]" style={{ background: 'linear-gradient(180deg, rgba(20,22,33,0.95), rgba(9,10,16,0.97))' }}>
+                  {/* barra superiore: come un client SQL */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5" style={{ borderBottom: `1px solid ${C.bordo}` }}>
                     <span className="flex min-w-0 items-center gap-3 text-[12.5px]" style={{ fontFamily: FONT_MONO }}>
                       <span className="flex gap-1.5" aria-hidden="true">
                         {[0, 1, 2].map((i) => <span key={i} className="h-[8px] w-[8px] rounded-full" style={{ background: 'rgba(243,241,236,0.1)' }} />)}
                       </span>
-                      <span style={{ color: C.tenue }}>palacan-db</span>
-                      <span style={{ color: 'rgba(141,143,160,0.4)' }}>/</span>
-                      <span style={{ color: C.testo }}>{TUTTO_CIFRATO ? 'messages' : 'messages.ciphertext'}</span>
+                      <span className="truncate" style={{ color: C.testo }}>{v.dbName}</span>
                     </span>
-                    <span className="flex items-center gap-2">
-                      <span className="rounded-full px-2.5 py-1 text-[10.5px]" style={{ fontFamily: FONT_MONO, color: BRAND.ghiaccio, boxShadow: 'inset 0 0 0 1px rgba(157,180,255,0.3)', background: 'rgba(157,180,255,0.06)' }}>AES-256-GCM</span>
-                      <span className="flex items-center gap-2 rounded-full px-2.5 py-1 text-[10.5px]" style={{ fontFamily: FONT_MONO, color: C.tenue, boxShadow: `inset 0 0 0 1px ${C.bordo}` }}>
-                        <motion.span
-                          className="h-[6px] w-[6px] rounded-full"
-                          style={{ background: BRAND.ghiaccio }}
-                          animate={reduce ? undefined : { opacity: fase === 'deposita' ? [1, 0.2, 1, 0.2, 1] : [1, 0.35, 1] }}
-                          transition={{ duration: fase === 'deposita' ? 0.6 : 1.8, repeat: Infinity }}
-                        />
-                        {righe.length} rows
-                      </span>
+                    <span className="flex items-center gap-2 rounded-full px-2.5 py-1 text-[10.5px]" style={{ fontFamily: FONT_MONO, color: C.tenue, boxShadow: `inset 0 0 0 1px ${C.bordo}` }}>
+                      <motion.span className="h-[6px] w-[6px] rounded-full" style={{ background: BRAND.ghiaccio }} animate={reduce ? undefined : { opacity: [1, 0.35, 1] }} transition={{ duration: 1.8, repeat: Infinity }} />
+                      {v.rows(righe.length)}
                     </span>
                   </div>
 
-                  <div role="table" aria-label="palacan-db messages" className="relative">
-                    {TUTTO_CIFRATO && scansione > 0 && !reduce && (
-                      <motion.div
-                        key={scansione}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 z-10 h-14"
-                        style={{ background: 'linear-gradient(180deg, transparent, rgba(157,180,255,0.08), transparent)', borderBottom: '1px solid rgba(157,180,255,0.2)' }}
-                        initial={{ top: '-15%', opacity: 0 }}
-                        animate={{ top: '100%', opacity: [0, 1, 1, 0] }}
-                        transition={{ duration: 2.4, ease: 'easeInOut' }}
-                      />
-                    )}
-
-                    {/* intestazioni: nomi delle colonne, discreti */}
-                    <div role="row" className="hidden gap-4 px-5 py-2.5 sm:grid" style={{ gridTemplateColumns: griglia, borderBottom: `1px solid ${C.bordo}` }}>
-                      <span role="columnheader" />
+                  <div role="table" aria-label={v.dbName}>
+                    {/* intestazioni, con una spiegazione semplice sotto ogni nome di colonna */}
+                    <div role="row" className="hidden gap-4 px-5 py-2.5 sm:grid" style={{ gridTemplateColumns: griglia, borderBottom: `1px solid ${C.bordo}`, background: 'rgba(243,241,236,0.015)' }}>
                       {COLONNE.map((c) => (
-                        <span key={c} role="columnheader" className="truncate text-[10.5px] uppercase" style={{ fontFamily: FONT_MONO, color: 'rgba(141,143,160,0.7)', letterSpacing: '0.08em' }}>{c}</span>
+                        <span key={c} role="columnheader" className="truncate text-[12px]" style={{ color: VUOTE.has(c) ? 'rgba(141,143,160,0.7)' : C.testo }}>{v.cols[c]}</span>
                       ))}
                     </div>
-
-                    {/* in attesa del primo invio: uno spazio vuoto, non una riga finta */}
-                    <AnimatePresence initial={false}>
-                      {!righe.some((r) => r.tua) && (
-                        <motion.div
-                          key="slot"
-                          className="mx-3 my-2 flex items-center justify-center gap-3 rounded-xl px-4 py-3 text-[12.5px]"
-                          style={{ border: '1px dashed rgba(157,180,255,0.26)', color: C.tenue, fontFamily: FONT }}
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0, marginTop: 0, marginBottom: 0, paddingTop: 0, paddingBottom: 0 }}
-                          transition={{ duration: 0.5, ease: [0.87, 0, 0.13, 1] }}
-                        >
-                          <motion.span className="h-[6px] w-[6px] rounded-full" style={{ background: SPETTRO }} animate={reduce ? undefined : { opacity: [0.3, 1, 0.3] }} transition={{ duration: 2, repeat: Infinity }} />
-                          {v.slot}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
 
                     <AnimatePresence initial={false}>
                       {righe.map((r, i) => {
                         const nuova = r.id === ultima;
+                        const aperto = aperti[r.id];
+                        const celle = {
+                          chat: <span className="block truncate text-[12px]" style={{ fontFamily: FONT_MONO, color: 'rgba(174,178,198,0.75)' }}>{r.room}</span>,
+                          sender: <ValoreNullo etichetta={v.notStored} />,
+                          time: <ValoreNullo etichetta={v.notStored} />,
+                          message: <CorpoCifrato riga={r} nuova={nuova} aperto={aperto} />,
+                        };
                         return (
                           <motion.div
                             key={r.id}
                             layout
                             role="row"
-                            className="group relative px-5 py-3 transition-colors hover:bg-white/[0.02]"
+                            className={`relative px-5 py-3 ${i >= 3 ? 'hidden sm:block' : ''}`}
                             style={{ borderBottom: i < righe.length - 1 ? `1px solid ${C.bordo}` : 'none', background: r.tua ? 'linear-gradient(90deg, rgba(157,180,255,0.07), rgba(255,197,138,0.025) 60%, transparent)' : undefined }}
                             initial={{ opacity: 0, y: -12, filter: 'blur(8px)' }}
                             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
@@ -613,36 +534,22 @@ function DatabaseCifrato({ t, nome }) {
                             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.6, ease: [0.87, 0, 0.13, 1] } }}
                           >
                             {nuova && !reduce && (
-                              <motion.span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-0"
-                                initial={{ opacity: 0.9 }}
-                                animate={{ opacity: 0 }}
-                                transition={{ duration: 2.4, ease: 'easeOut' }}
-                                style={{ background: 'linear-gradient(90deg, rgba(157,180,255,0.24), rgba(255,197,138,0.14) 60%, transparent)' }}
-                              />
+                              <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 2.4, ease: 'easeOut' }} style={{ background: 'linear-gradient(90deg, rgba(157,180,255,0.24), rgba(255,197,138,0.14) 60%, transparent)' }} />
                             )}
                             {r.tua && <span aria-hidden="true" className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full" style={{ background: SPETTRO }} />}
 
-                            {/* desktop */}
+                            {/* PC */}
                             <div className="relative hidden items-center gap-4 sm:grid" style={{ gridTemplateColumns: griglia }}>
-                              {r.tua ? (
-                                <span className="justify-self-start rounded-full px-1.5 py-[1px] text-[9.5px] uppercase" style={{ background: SPETTRO, color: BRAND.abisso, letterSpacing: '0.08em', fontFamily: FONT }}>{v.you}</span>
-                              ) : (
-                                <span className="text-[11px]" style={{ fontFamily: FONT_MONO, color: 'rgba(141,143,160,0.45)' }}>{String(righe.length - i).padStart(2, '0')}</span>
-                              )}
-                              {COLONNE.map((c) => (
-                                <CellaTesto key={c} cella={r.celle[c]} tua={r.tua} nuova={nuova} />
-                              ))}
+                              {COLONNE.map((c) => <span key={c} role="cell" className="min-w-0">{celle[c]}</span>)}
                             </div>
 
-                            {/* telefono: etichetta + valore, una riga ciascuno */}
-                            <div className="relative flex flex-col gap-1.5 sm:hidden">
-                              {r.tua && <span className="mb-0.5 w-fit rounded-full px-1.5 py-[1px] text-[9.5px] uppercase" style={{ background: SPETTRO, color: BRAND.abisso, fontFamily: FONT }}>{v.you}</span>}
+                            {/* telefono: nome della colonna + valore, una riga ciascuno */}
+                            <div className="relative flex flex-col gap-1 sm:hidden">
+                              {r.tua && <span className="mb-1 w-fit rounded-full px-1.5 py-[1px] text-[9.5px] uppercase" style={{ background: SPETTRO, color: BRAND.abisso, fontFamily: FONT }}>{v.you}</span>}
                               {COLONNE.map((c) => (
-                                <div key={c} className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2">
-                                  <span className="text-[10.5px] uppercase" style={{ fontFamily: FONT_MONO, color: 'rgba(141,143,160,0.6)', letterSpacing: '0.06em' }}>{c}</span>
-                                  <CellaTesto cella={r.celle[c]} tua={r.tua} nuova={nuova} />
+                                <div key={c} className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-2">
+                                  <span className="truncate text-[11px]" style={{ color: 'rgba(141,143,160,0.75)' }}>{v.cols[c]}</span>
+                                  {celle[c]}
                                 </div>
                               ))}
                             </div>
@@ -652,30 +559,27 @@ function DatabaseCifrato({ t, nome }) {
                     </AnimatePresence>
                   </div>
 
-                  {/* piede: dati dell'ultimo invio e quanto il server riesce a leggere */}
+                  {/* piede: stessa lunghezza per tutte le righe, e la chiave che solo tu hai */}
                   <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3" style={{ borderTop: `1px solid ${C.bordo}`, background: 'rgba(243,241,236,0.015)' }}>
-                    <span className="flex flex-wrap items-center gap-2 text-[11px]" style={{ fontFamily: FONT_MONO, color: C.tenue }}>
-                      {TUTTO_CIFRATO ? v.readable(campiTotali) : 'ciphertext · AES-256-GCM'}
-                      <AnimatePresence>
-                        {ultima && (
-                          <motion.span key={ultima} className="flex gap-1.5" initial={{ opacity: 0, filter: 'blur(4px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} transition={{ delay: reduce ? 0 : 0.8, duration: 0.5 }}>
-                            {[`${righe.find((r) => r.id === ultima)?.byte ?? 0} B`, 'IV 96 bit'].map((x) => (
-                              <span key={x} className="rounded-full px-2 py-[1px]" style={{ boxShadow: `inset 0 0 0 1px ${C.bordo}` }}>{x}</span>
-                            ))}
-                          </motion.span>
-                        )}
-                      </AnimatePresence>
-                    </span>
-                    <span className="flex items-center gap-2.5">
-                      <span className="relative h-[3px] w-20 overflow-hidden rounded-full" style={{ background: 'rgba(243,241,236,0.08)' }} aria-hidden="true" />
-                      <span className="text-[11px]" style={{ fontFamily: FONT_MONO, color: BRAND.ghiaccio }}>0%</span>
-                    </span>
+                    <span className="text-[11px]" style={{ fontFamily: FONT_MONO, color: C.tenue }}>{lunghezzaRiga ? v.sameSize(lunghezzaRiga) : ''}</span>
+                    {tua && (
+                      <button
+                        type="button"
+                        onClick={apriOChiudi}
+                        className="rounded-full px-3.5 py-1.5 text-[12px] transition-colors"
+                        style={{ fontFamily: FONT, color: aperti[tua.id] != null ? BRAND.abisso : BRAND.luce, background: aperti[tua.id] != null ? BRAND.luce : 'transparent', boxShadow: `inset 0 0 0 1px ${BRAND.lineaForte}` }}
+                      >
+                        {aperti[tua.id] != null ? v.close : v.open}
+                      </button>
+                    )}
                   </div>
                 </div>
               </motion.div>
             </div>
 
-            <p className="mx-auto mt-8 max-w-2xl text-center text-[14.5px] leading-relaxed" style={{ color: C.tenue, fontWeight: 300 }}>{TUTTO_CIFRATO ? v.captionAll : v.captionServer}</p>
+            <p className="mx-auto mt-8 max-w-2xl text-center text-[14.5px] leading-relaxed" style={{ color: C.tenue, fontWeight: 300 }} aria-live="polite">
+              {tua && aperti[tua.id] != null ? v.openedNote : v.caption}
+            </p>
             <p className="mx-auto mt-4 max-w-xl text-center text-[12px]" style={{ color: 'rgba(141,143,160,0.7)' }}>{v.foot}</p>
           </>
         )}
@@ -860,14 +764,28 @@ function Punti({ items }) {
 
 const NUMERO_ESEMPIO = '48291 03847 62015 90372 11584 76230';
 
+// [palacan-dic15] la stella del marchio senza riquadro, che galleggia piano (ferma con "riduci movimento")
+function StellaFluttuante({ size = 36, stato = 'allineato', pulsa = false }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.span
+      aria-hidden="true"
+      style={{ display: 'inline-block', lineHeight: 0, flexShrink: 0 }}
+      animate={reduce ? undefined : { y: [0, -3, 0], scale: pulsa ? [1, 1.12, 1] : 1 }}
+      transition={{ y: { duration: 4, repeat: Infinity, ease: 'easeInOut' }, scale: { duration: 0.6 } }}
+    >
+      <PalacanIcon size={size} stato={stato} sfondo={false} />
+    </motion.span>
+  );
+}
+
 function VerificationCard({ t }) {
   const [ok, setOk] = useState(false);
   return (
     <div className="flex flex-col gap-7 rounded-[28px] p-8" style={{ background: BRAND.grafite, boxShadow: `inset 0 0 0 1px ${C.bordo}`, fontFamily: FONT }}>
-      <div className="flex items-center gap-5">
-        <motion.span animate={{ scale: ok ? [1, 1.08, 1] : 1 }} transition={{ duration: 0.6 }} style={{ lineHeight: 0 }}>
-          <PalacanIcon size={64} stato={ok ? 'allineato' : 'disperso'} />
-        </motion.span>
+      <div className="flex items-center gap-3">
+        {/* [palacan-dic15] stella piccola, senza riquadro, che fluttua accanto al testo: non occupa una riga sua */}
+        <StellaFluttuante size={36} stato={ok ? 'allineato' : 'disperso'} pulsa={ok} />
         <span aria-live="polite" className="text-sm" style={{ color: ok ? BRAND.ghiaccio : C.tenue }}>{ok ? t.verify.done : t.verify.todo}</span>
       </div>
       <div className="grid grid-cols-3 gap-x-5 gap-y-1 text-lg tracking-wider" style={{ fontFamily: "'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace", color: C.testo }}>
@@ -907,7 +825,8 @@ export default function Landing({ isOlmReady, onShowPersonalLogin, onShowPersona
 
       {/* l'ambiente fisso dietro tutta la home: oceano, campo profondo, nebbie */}
       <SfondoPalacan />
-      <CursorePremium />
+      {/* [palacan-dic8] niente cursore personalizzato: nascondeva la freccia del sistema e dava fastidio. Resta il cursore
+          normale del sistema operativo. CursorePremium resta in palacanBrand.jsx, non usato. */}
       <Header isOlmReady={isOlmReady} onShowPersonalRegister={onShowPersonalRegister} onShowPersonalLogin={onShowPersonalLogin} />
 
       <InteractiveHero onEnter={scrollAOltre}>
@@ -947,14 +866,13 @@ export default function Landing({ isOlmReady, onShowPersonalLogin, onShowPersona
         <section className="px-6 py-24 sm:py-32" id="open-source">
           <div className="mx-auto mb-12 max-w-2xl text-center">
             <span className="text-[11px] uppercase" style={{ color: C.tenue, letterSpacing: '0.2em' }}>{t.code.eyebrow}</span>
-            <h2 className="mt-5 text-[32px] leading-tight sm:text-[48px]" style={{ fontWeight: 300, letterSpacing: '-0.035em' }}>{t.code.title}</h2>
+            <h2 className="mt-5 text-[32px] leading-tight sm:text-[48px]" style={{ fontWeight: 300, letterSpacing: '-0.035em', textWrap: 'balance' }}>{t.code.title}</h2>
             <p className="mt-4 text-base" style={{ color: C.tenue, fontWeight: 300 }}>{t.code.sub}</p>
           </div>
           <CodeExplainer />
         </section>
 
         <Blocco titolo={t.keys.title} descrizione={t.keys.sub}>
-          <div className="mt-12"><RatchetSymbol size={64} /></div>
           <Punti items={t.keys.points} />
         </Blocco>
 
@@ -970,6 +888,11 @@ export default function Landing({ isOlmReady, onShowPersonalLogin, onShowPersona
           <Punti items={t.devices.points} />
         </Blocco>
 
+        {/* [palacan-dic15] cosa il server NON sa: orari, IP, membri delle chat private, notifiche push */}
+        <Blocco titolo={t.privacy.title} descrizione={t.privacy.sub}>
+          <Punti items={t.privacy.points} />
+        </Blocco>
+
         <Blocco id="aziende" eyebrow={t.business.eyebrow} titolo={t.business.title} descrizione={t.business.sub}>
           <Punti items={t.business.points} />
           <div className="mt-12 flex flex-wrap gap-3">
@@ -980,8 +903,8 @@ export default function Landing({ isOlmReady, onShowPersonalLogin, onShowPersona
 
         <section className="px-6 py-28 text-center sm:py-40">
           <div className="mx-auto flex max-w-2xl flex-col items-center">
-            <PalacanIcon size={76} />
-            <h2 className="mt-10 text-[32px] leading-[1.06] sm:text-[52px]" style={{ fontWeight: 300, letterSpacing: '-0.04em' }}>{t.final.title}</h2>
+            {/* [palacan-dic15] niente stella grande nel riquadro sopra il titolo finale */}
+            <h2 className="text-[32px] leading-[1.06] sm:text-[52px]" style={{ fontWeight: 300, letterSpacing: '-0.04em' }}>{t.final.title}</h2>
             <div className="mt-10">
               <MagneticButton primary onClick={onShowPersonalRegister} disabled={!isOlmReady}>{t.final.cta}</MagneticButton>
             </div>

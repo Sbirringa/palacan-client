@@ -72,7 +72,7 @@ const en = {
       { key: 'limits', title: 'What we do not promise', paragraphs: [
         'No system protects against everything, and we prefer to say so clearly:',
       ], items: [
-        'The server needs some metadata to deliver messages, for example who is a member of which chat and when a device is connected.',
+        'The server needs some metadata to deliver messages, for example when a device is connected and, in a company workspace, who is a member of which chat.',  // [palacan-dic10]
         'Keys are trusted the first time they are seen. For certainty, compare the safety number.',
         'In the browser, the app is delivered by the server each time. The Palacan Verifica extension checks that it is exactly the published, signed code.',
         'Malware on an unlocked computer can see what you see.',
@@ -152,10 +152,10 @@ const en = {
         'The server cannot read messages, reactions, calls or the names of private groups. To deliver messages it still knows:',
       ], items: [
         'your username and your devices, with their public keys;',
-        'which chats you are a member of;',
+        'in a company workspace, which chats you are a member of;',  // [palacan-dic10]
         'when your devices are connected;',
         'encrypted messages, until they are delivered or expire.',
-      ], after: 'For private chats it does not store who sent a message, times are rounded to the hour and the length of messages is hidden.', link: { label: 'Architecture and threat model', href: 'docs/ARCHITECTURE.md' } },
+      ], after: 'For private chats it stores neither the members nor who sent a message, it stores no times at all, and the length of messages is hidden.', link: { label: 'Architecture and threat model', href: 'docs/ARCHITECTURE.md' } },
       { key: 'build', title: 'Verifiable from the outside', paragraphs: [
         'The website is built in a reproducible way and every release is signed. The code that runs on your device, the formal proofs and the documentation are public.',
       ], link: { label: 'The protocol, step by step', href: 'docs/PROTOCOL.md' } },
@@ -231,7 +231,7 @@ const it = {
       { key: 'limits', title: 'Cosa non promettiamo', paragraphs: [
         'Nessun sistema protegge da tutto, e preferiamo dirlo chiaramente:',
       ], items: [
-        'Per consegnare i messaggi il server ha bisogno di alcuni metadati, per esempio chi fa parte di quale chat e quando un dispositivo è collegato.',
+        'Per consegnare i messaggi il server ha bisogno di alcuni metadati, per esempio quando un dispositivo è collegato e, negli spazi aziendali, chi fa parte di quale chat.',  // [palacan-dic10]
         'Le chiavi si considerano affidabili la prima volta che si vedono. Per esserne certo, confronta il numero di sicurezza.',
         'Nel browser l\'app arriva dal server a ogni apertura. L\'estensione Palacan Verifica controlla che sia esattamente il codice pubblicato e firmato.',
         'Un programma malevolo su un computer sbloccato può vedere quello che vedi tu.',
@@ -311,10 +311,10 @@ const it = {
         'Il server non può leggere messaggi, reazioni, chiamate né i nomi dei gruppi privati. Per consegnare i messaggi sa comunque:',
       ], items: [
         'il tuo nome utente e i tuoi dispositivi, con le loro chiavi pubbliche;',
-        'di quali chat fai parte;',
+        'negli spazi aziendali, di quali chat fai parte;',  // [palacan-dic10]
         'quando i tuoi dispositivi sono collegati;',
         'i messaggi cifrati, finché non sono consegnati o scadono.',
-      ], after: 'Per le chat private non conserva chi ha mandato un messaggio, arrotonda l\'ora e nasconde la lunghezza dei messaggi.', link: { label: 'Architettura e modello delle minacce', href: 'docs/ARCHITECTURE.md' } },
+      ], after: 'Per le chat private non conserva né i membri né chi ha mandato un messaggio, non conserva nessun orario e nasconde la lunghezza dei messaggi.', link: { label: 'Architettura e modello delle minacce', href: 'docs/ARCHITECTURE.md' } },
       { key: 'build', title: 'Verificabile da fuori', paragraphs: [
         'Il sito si costruisce in modo riproducibile e ogni versione è firmata. Il codice che gira sul tuo dispositivo, le prove formali e la documentazione sono pubblici.',
       ], link: { label: 'Il protocollo, passo per passo', href: 'docs/PROTOCOL.md' } },
@@ -390,7 +390,7 @@ const fr = {
       { key: 'limits', title: 'Ce que nous ne promettons pas', paragraphs: [
         'Aucun système ne protège contre tout, et nous préférons le dire clairement :',
       ], items: [
-        'Pour livrer les messages, le serveur a besoin de certaines métadonnées, par exemple qui fait partie de quelle discussion et quand un appareil est connecté.',
+        'Pour livrer les messages, le serveur a besoin de certaines métadonnées, par exemple quand un appareil est connecté et, dans un espace d\'entreprise, qui fait partie de quelle discussion.',  // [palacan-dic10]
         'Les clés sont considérées comme fiables la première fois qu\'on les voit. Pour en être certain, comparez le numéro de sécurité.',
         'Dans le navigateur, l\'application est envoyée par le serveur à chaque ouverture. L\'extension Palacan Verifica vérifie qu\'il s\'agit exactement du code publié et signé.',
         'Un logiciel malveillant sur un ordinateur déverrouillé peut voir ce que vous voyez.',
@@ -470,10 +470,10 @@ const fr = {
         'Le serveur ne peut lire ni les messages, ni les réactions, ni les appels, ni les noms des groupes privés. Pour livrer les messages, il connaît tout de même :',
       ], items: [
         'votre nom d\'utilisateur et vos appareils, avec leurs clés publiques ;',
-        'les discussions dont vous faites partie ;',
+        'dans un espace d\'entreprise, les discussions dont vous faites partie ;',  // [palacan-dic10]
         'les moments où vos appareils sont connectés ;',
         'les messages chiffrés, jusqu\'à leur livraison ou leur expiration.',
-      ], after: 'Pour les discussions privées, il ne conserve pas l\'expéditeur d\'un message, arrondit l\'heure et masque la longueur des messages.', link: { label: 'Architecture et modèle de menaces', href: 'docs/ARCHITECTURE.md' } },
+      ], after: 'Pour les discussions privées, il ne conserve ni les membres ni l\'expéditeur d\'un message, ne conserve aucune heure et masque la longueur des messages.', link: { label: 'Architecture et modèle de menaces', href: 'docs/ARCHITECTURE.md' } },
       { key: 'build', title: 'Vérifiable de l\'extérieur', paragraphs: [
         'Le site est compilé de façon reproductible et chaque version est signée. Le code qui tourne sur votre appareil, les preuves formelles et la documentation sont publics.',
       ], link: { label: 'Le protocole, étape par étape', href: 'docs/PROTOCOL.md' } },
@@ -549,7 +549,7 @@ const es = {
       { key: 'limits', title: 'Lo que no prometemos', paragraphs: [
         'Ningún sistema protege contra todo, y preferimos decirlo claramente:',
       ], items: [
-        'Para entregar los mensajes, el servidor necesita algunos metadatos, por ejemplo quién forma parte de qué chat y cuándo está conectado un dispositivo.',
+        'Para entregar los mensajes, el servidor necesita algunos metadatos, por ejemplo cuándo está conectado un dispositivo y, en un espacio de empresa, quién forma parte de qué chat.',  // [palacan-dic10]
         'Las claves se consideran fiables la primera vez que se ven. Para estar seguro, compara el número de seguridad.',
         'En el navegador, la aplicación llega desde el servidor cada vez que la abres. La extensión Palacan Verifica comprueba que sea exactamente el código publicado y firmado.',
         'Un programa malicioso en un ordenador desbloqueado puede ver lo que ves tú.',
@@ -629,10 +629,10 @@ const es = {
         'El servidor no puede leer mensajes, reacciones, llamadas ni los nombres de los grupos privados. Para entregar los mensajes, aun así conoce:',
       ], items: [
         'tu nombre de usuario y tus dispositivos, con sus claves públicas;',
-        'de qué chats formas parte;',
+        'en un espacio de empresa, de qué chats formas parte;',  // [palacan-dic10]
         'cuándo están conectados tus dispositivos;',
         'los mensajes cifrados, hasta que se entregan o caducan.',
-      ], after: 'En los chats privados no guarda quién ha enviado un mensaje, redondea la hora y oculta la longitud de los mensajes.', link: { label: 'Arquitectura y modelo de amenazas', href: 'docs/ARCHITECTURE.md' } },
+      ], after: 'En los chats privados no guarda ni los miembros ni quién ha enviado un mensaje, no guarda ninguna hora y oculta la longitud de los mensajes.', link: { label: 'Arquitectura y modelo de amenazas', href: 'docs/ARCHITECTURE.md' } },
       { key: 'build', title: 'Verificable desde fuera', paragraphs: [
         'El sitio se compila de forma reproducible y cada versión está firmada. El código que se ejecuta en tu dispositivo, las pruebas formales y la documentación son públicos.',
       ], link: { label: 'El protocolo, paso a paso', href: 'docs/PROTOCOL.md' } },
@@ -708,7 +708,7 @@ const de = {
       { key: 'limits', title: 'Was wir nicht versprechen', paragraphs: [
         'Kein System schützt vor allem, und wir sagen das lieber klar:',
       ], items: [
-        'Um Nachrichten zuzustellen, braucht der Server einige Metadaten, zum Beispiel, wer zu welchem Chat gehört und wann ein Gerät verbunden ist.',
+        'Um Nachrichten zuzustellen, braucht der Server einige Metadaten, zum Beispiel, wann ein Gerät verbunden ist und, in einem Firmenbereich, wer zu welchem Chat gehört.',  // [palacan-dic10]
         'Schlüssel gelten beim ersten Sehen als vertrauenswürdig. Um sicher zu sein, vergleiche die Sicherheitsnummer.',
         'Im Browser kommt die App bei jedem Öffnen vom Server. Die Erweiterung Palacan Verifica prüft, dass es genau der veröffentlichte und signierte Code ist.',
         'Schadsoftware auf einem entsperrten Computer kann sehen, was du siehst.',
@@ -788,10 +788,10 @@ const de = {
         'Der Server kann weder Nachrichten noch Reaktionen, Anrufe oder die Namen privater Gruppen lesen. Um Nachrichten zuzustellen, kennt er trotzdem:',
       ], items: [
         'deinen Benutzernamen und deine Geräte, mit ihren öffentlichen Schlüsseln;',
-        'die Chats, zu denen du gehörst;',
+        'in einem Firmenbereich die Chats, zu denen du gehörst;',  // [palacan-dic10]
         'wann deine Geräte verbunden sind;',
         'verschlüsselte Nachrichten, bis sie zugestellt sind oder ablaufen.',
-      ], after: 'Bei privaten Chats speichert er nicht, wer eine Nachricht geschickt hat, rundet die Uhrzeit und verbirgt die Länge der Nachrichten.', link: { label: 'Architektur und Bedrohungsmodell', href: 'docs/ARCHITECTURE.md' } },
+      ], after: 'Bei privaten Chats speichert er weder die Mitglieder noch, wer eine Nachricht geschickt hat, speichert keine Uhrzeiten und verbirgt die Länge der Nachrichten.', link: { label: 'Architektur und Bedrohungsmodell', href: 'docs/ARCHITECTURE.md' } },
       { key: 'build', title: 'Von außen überprüfbar', paragraphs: [
         'Die Website wird reproduzierbar gebaut, und jede Version ist signiert. Der Code, der auf deinem Gerät läuft, die formalen Beweise und die Dokumentation sind öffentlich.',
       ], link: { label: 'Das Protokoll, Schritt für Schritt', href: 'docs/PROTOCOL.md' } },

@@ -46,6 +46,7 @@ function Stili() {
 
       .pl-article { color: rgba(243,241,236,0.8); font-family: ${FONT}; font-weight: 300; font-size: 1.0625rem; line-height: 1.75; max-width: 50rem; }
       .pl-article > * + * { margin-top: 1.15em; }
+      .pl-article.pl-ampia { max-width: none; } /* [palacan-dic9] pagine a scene: testo e disegno affiancati */
       .pl-article h1 { font-weight: 300; color: ${B.luce}; font-size: clamp(2.5rem, 1.4rem + 4.2vw, 4.6rem); line-height: 1.02; letter-spacing: -0.045em; margin: 0 0 0.45em; text-wrap: balance; }
       .pl-article h1 + p { font-size: clamp(1.15rem, 1rem + 0.5vw, 1.35rem); line-height: 1.6; color: rgba(243,241,236,0.88); text-wrap: pretty; }
       .pl-article h2${X} { font-weight: 400; color: ${B.luce}; font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.3rem); line-height: 1.15; letter-spacing: -0.03em; margin-top: 2.6em; padding-top: 1.3em; border-top: 1px solid ${B.linea}; position: relative; }
@@ -235,7 +236,7 @@ function Header() {
 }
 
 // ------------------------------------------------------------ layout
-export default function PublicLayout({ children, eyebrow, headerAction }) {
+export default function PublicLayout({ children, eyebrow, headerAction, ampia = false }) {  // [palacan-dic9] ampia: pagine a scene
   const location = useLocation();
   const { t, principale, legale } = useNav();
 
@@ -274,7 +275,7 @@ export default function PublicLayout({ children, eyebrow, headerAction }) {
 
           <motion.article
             key={location.pathname}
-            className="pl-article"
+            className={ampia ? 'pl-article pl-ampia' : 'pl-article'}
             initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
@@ -287,7 +288,7 @@ export default function PublicLayout({ children, eyebrow, headerAction }) {
       <footer className="px-6 py-14" style={{ borderTop: `1px solid ${C.bordo}` }}>
         <div className="mx-auto flex max-w-7xl flex-col gap-10 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-center gap-4">
-            <PalacanIcon size={34} />
+            <PalacanIcon size={34} sfondo={false} />{/* [palacan-dic15] senza riquadro */}
             <div className="flex flex-col gap-2">
               <Wordmark size={14} />
               <span className="text-sm" style={{ color: C.tenue, fontWeight: 300 }}>{t.footer.tagline}</span>

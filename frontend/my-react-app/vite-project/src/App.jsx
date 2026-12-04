@@ -223,6 +223,8 @@ import { impostaScaricatorePqFirma } from './utils/firmaAutore';  // [palacan-pq
 import { oraMessaggio } from './utils/oraMessaggio';  // [palacan-metadati-3.4a]
 import { impostaBloccati, messaggioDaBloccato } from './utils/bloccati';  // [palacan-metadati-3.4d-blocco]
 import { impostaUtenteAttivita, segnaAttivita } from './utils/ultimaAttivita';  // [palacan-m3b]
+import { useBloccoInattivita, verificaPassword } from './utils/bloccoInattivita';  // [palacan-dic13]
+import BloccoInattivita from './components/BloccoInattivita.jsx';  // [palacan-dic13]
 import { applicaReazione } from './utils/reazioni';  // [palacan-metadati-3.6]
 import { salvaStanza, leggiStanza, cancellaCronologia } from './utils/cronologiaLocale';  // [palacan-cronologia-locale]
 import { dimenticaReazioni } from './utils/reazioni';  // [palacan-cronologia-locale]
@@ -3880,6 +3882,20 @@ const checkKeysHealth = useCallback(
     return () => apiService.onAuthExpired(null);
   }, [performLogout]);
 
+  /* ── [palacan-dic13] blocco dello schermo dopo 30 minuti senza attivita'. Non e' un logout: la cronologia del
+     dispositivo resta e i messaggi continuano ad arrivare; per riaprire serve la password (controllata con un
+     accesso di prova chiuso subito, vedi utils/bloccoInattivita.js). Fuori dal layer crypto. */
+  const { bloccato: schermoBloccato, sblocca: sbloccaSchermo } = useBloccoInattivita(authToken ? currentUsername : null);
+  const sbloccaConPassword = useCallback(async (password) => {
+    await verificaPassword({
+      apiUrl: apiService.API_URL,
+      utente: currentUsername,
+      azienda: currentWorkspaceId ? currentWorkspaceName : null,
+      password,
+    });
+    sbloccaSchermo();
+  }, [currentUsername, currentWorkspaceId, currentWorkspaceName, sbloccaSchermo]);
+
   /* ── nuovo: registrazione handler globale rinnovo token silenzioso.
      apiService.fetchWithAuth prova a rinnovare da solo un access_token
      scaduto (vedi apiService.js) - quando ci riesce, avvisa qui cosi'
@@ -5481,6 +5497,9 @@ const handleSendMessage = async (text, replyTo = null) => {
 
   return (
     <>
+      {schermoBloccato && authToken ? (
+        <BloccoInattivita utente={currentUsername} onSblocca={sbloccaConPassword} onEsci={() => performLogout(false)} />
+      ) : null}
       <Routes>
         <Route
           path="/dashboard"

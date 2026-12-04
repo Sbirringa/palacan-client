@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Lenis from 'lenis';
 import { ArrowUp } from 'lucide-react';
 import { BRAND, SPETTRO, FONT, FONT_MONO, FragmentHero, FragmentText, FragmentCluster, PalacanIcon, PalacanLoader, Wordmark } from './palacanBrand';
+import { suGitHub } from '../public/testiPagine';  // [palacan-dic17] collegamenti alle righe vere su GitHub
 import { useTesti } from './testiHome';
 
 // ScrollTrigger usa window.matchMedia: lo registriamo solo dove esiste (browser veri).
@@ -304,7 +305,7 @@ function Telefono({ persona, larghezza, altezza, viaggio, conversazione, t, incl
               </span>
             </span>
           </div>
-          <div className="absolute left-1/2 top-2.5 h-[22px] w-[82px] -translate-x-1/2 rounded-full" style={{ background: '#000' }} />
+          <div className="absolute left-1/2 top-2.5 h-[22px] -translate-x-1/2 rounded-full" style={{ background: '#000', width: Math.min(82, Math.round(larghezza * 0.3)) }} />  {/* [palacan-dic14] */}
 
           <div className="relative mt-5 flex items-center gap-3 px-5 pb-3.5" style={{ borderBottom: `1px solid ${BRAND.linea}` }}>
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm" style={{ background: 'rgba(243,241,236,0.08)', color: BRAND.luce }}>
@@ -440,6 +441,34 @@ function ServerPalacan({ attivo, t }) {
   );
 }
 
+function useAltezzaFinestra() {
+  // [palacan-dic14] la scena si adatta all'altezza dello schermo: deve stare tutta in una schermata
+  const [h, setH] = useState(900);
+  useIsoLayoutEffect(() => {
+    const misura = () => setH(window.innerHeight || 900);
+    misura();
+    window.addEventListener('resize', misura);
+    return () => window.removeEventListener('resize', misura);
+  }, []);
+  return h;
+}
+
+// [palacan-dic14] onda di luce: quando il messaggio si cifra, attraversa il server e si decifra
+function Onda({ x, y, colore }) {
+  return (
+    <motion.span
+      aria-hidden="true"
+      className="pointer-events-none absolute z-10 rounded-full"
+      style={{ left: x, top: y, width: 24, height: 24, marginLeft: -12, marginTop: -12, boxShadow: `0 0 0 1.5px ${colore}, 0 0 24px ${colore}` }}
+      initial={{ scale: 0.3, opacity: 0.95 }}
+      animate={{ scale: 8, opacity: 0 }}
+      transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+    />
+  );
+}
+
+const DOPO_IL_SERVER = new Set(['verso-destinatario', 'decifra', 'letto', 'pausa']);
+
 function MessageJourney() {
   const { t: tutto } = useTesti();
   const t = tutto.journey;
@@ -451,44 +480,87 @@ function MessageJourney() {
   const { passo, giro, reduce } = viaggio;
   const sceneRef = useRef(null);
   const W = useLarghezza(sceneRef);
+  const VH = useAltezzaFinestra();
+  // [palacan-dic14] sotto i 1000 px (telefoni, tablet in verticale) un solo telefono grande: la "telecamera" segue il
+  // messaggio dal telefono di chi scrive, attraverso il server, fino al telefono di chi lo riceve. Sopra, i due
+  // telefoni affiancati. In tutti e due i casi la scena sta in una schermata, senza telefoni rimpiccioliti.
   const verticale = W < 1000;
-
-  const tel = verticale ? { w: Math.min(W, 320), h: 430 } : { w: 232, h: 480 };
-  const seg = verticale ? 130 : 96;
-  const serverH = 170;
-  const H = verticale ? tel.h * 2 + seg * 2 + serverH + 40 : 560;
-  const assi = verticale
-    ? { A: tel.h + 95, S: tel.h + seg + 59, B: tel.h + seg * 2 + serverH - 50, fisso: W / 2 }
-    : { A: tel.w + 110, S: W / 2, B: W - tel.w - 110, fisso: H / 2 - 20 };
 
   const msg = conversazione[passo.mi];
   const daA = msg.da === 0;
-  const partenza = daA ? assi.A : assi.B;
-  const arrivo = daA ? assi.B : assi.A;
-  const posizione = { cifra: partenza, 'verso-server': assi.S, server: assi.S, 'verso-destinatario': arrivo }[passo.key] ?? partenza;
-  const inMovimento = passo.key === 'verso-server' || passo.key === 'verso-destinatario';
   const durata = (passo.ms / 1000) * 0.96;
-  const xy = (v) => (verticale ? { x: assi.fisso, y: v } : { x: v, y: assi.fisso });
+  const inMovimento = passo.key === 'verso-server' || passo.key === 'verso-destinatario';
   const pacchetto = !reduce && IN_VIAGGIO.has(passo.key);
-  const luce = { da: Math.min(partenza, posizione), a: Math.max(partenza, posizione) };
   const rail = RAIL_DI[passo.key];
 
+  let tel;
+  let H;
+  let assi;
+  let posServer;
+  if (verticale) {
+    // la scena (server + telefono + didascalia) riempie lo schermo sotto la barra in alto: il titolo sta sopra
+    const hTel = Math.max(380, Math.min(640, VH - 215));
+    tel = { w: Math.min(W - 8, Math.round(hTel * 0.49)), h: hTel };
+    const serverH = 72;
+    H = serverH + 22 + tel.h + 52;
+    posServer = { x: W / 2, y: serverH / 2 };
+    // il pacchetto sale dal telefono al server e ridiscende: un solo asse verticale
+    assi = { A: serverH + 22 + 26, S: serverH / 2, B: serverH + 22 + 26, fisso: W / 2 };
+  } else {
+    const hTel = Math.max(420, Math.min(540, VH - 330));
+    tel = { w: Math.round(hTel * 0.483), h: hTel };
+    H = tel.h + 70;
+    const fisso = tel.h / 2;
+    assi = { A: tel.w + 110, S: W / 2, B: W - tel.w - 110, fisso };
+    posServer = { x: W / 2, y: fisso };
+  }
+
+  const partenza = verticale ? assi.A : daA ? assi.A : assi.B;
+  const arrivo = verticale ? assi.B : daA ? assi.B : assi.A;
+  const posizione = { cifra: partenza, 'verso-server': assi.S, server: assi.S, 'verso-destinatario': arrivo }[passo.key] ?? partenza;
+  const xy = (v) => (verticale ? { x: assi.fisso, y: v } : { x: v, y: assi.fisso });
+  const luce = { da: Math.min(partenza, posizione), a: Math.max(partenza, posizione) };
+
+  // su telefono si vede il telefono di chi scrive fino al server, poi quello di chi riceve
+  const personaVista = DOPO_IL_SERVER.has(passo.key) ? 1 - msg.da : msg.da;
+  const attivo = (persona) => (DOPO_IL_SERVER.has(passo.key) ? persona !== msg.da : persona === msg.da);
+  const onda = !reduce && (passo.key === 'cifra' || passo.key === 'server' || passo.key === 'decifra')
+    ? {
+      chiave: `${giro}-${passo.mi}-${passo.key}`,
+      colore: passo.key === 'decifra' ? BRAND.ambra : BRAND.ghiaccio,
+      ...(passo.key === 'server' ? posServer : verticale ? { x: W / 2, y: assi.A } : { x: passo.key === 'cifra' ? partenza : arrivo, y: assi.fisso }),
+    }
+    : null;
+
   return (
-    <section className="relative overflow-hidden py-24 sm:py-32" style={{ background: 'transparent', color: BRAND.luce, fontFamily: FONT }}>
-      <div className="pointer-events-none absolute left-1/2 top-1/3 h-[700px] w-[1100px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: 'radial-gradient(ellipse, rgba(157,180,255,0.05), transparent 65%)' }} />
-      <div className="relative mx-auto max-w-[1180px] px-6">
+    <section className="relative overflow-hidden py-14 sm:py-20" style={{ background: 'transparent', color: BRAND.luce, fontFamily: FONT }}>
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[900px] w-[1300px] -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: 'radial-gradient(ellipse, rgba(157,180,255,0.07), rgba(255,197,138,0.025) 40%, transparent 68%)' }} />
+      <div className="relative mx-auto max-w-[1180px] px-4 sm:px-6">
         <div className="mx-auto max-w-3xl text-center">
           <span className="text-[11px] uppercase" style={{ color: BRAND.nebbia, letterSpacing: '0.2em' }}>{t.eyebrow}</span>
-          <h2 className="mt-5 text-[34px] leading-[1.05] sm:text-[56px]" style={{ fontWeight: 300, letterSpacing: '-0.035em' }}>{t.title}</h2>
-          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed sm:text-lg" style={{ color: BRAND.nebbia, fontWeight: 300 }}>{t.sub}</p>
+          <h2 className="mt-3 text-[28px] leading-[1.05] sm:mt-4 sm:text-[48px]" style={{ fontWeight: 300, letterSpacing: '-0.035em' }}>{t.title}</h2>
+          <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed sm:mt-4 sm:text-lg" style={{ color: BRAND.nebbia, fontWeight: 300 }}>{t.sub}</p>
         </div>
 
-        <div ref={sceneRef} className="relative mx-auto mt-16 sm:mt-20" style={{ height: H }}>
+        <div ref={sceneRef} className="relative mx-auto mt-8 sm:mt-12" style={{ height: H }}>
+          {/* aloni di colore dietro i telefoni: si accendono su chi sta scrivendo o ricevendo */}
+          {!verticale && [0, 1].map((persona) => (
+            <motion.div
+              key={persona}
+              aria-hidden="true"
+              className="pointer-events-none absolute rounded-full"
+              style={{ top: assi.fisso - tel.h * 0.55, left: persona === 0 ? -tel.w * 0.4 : W - tel.w * 1.6, width: tel.w * 2, height: tel.h * 1.1, background: `radial-gradient(closest-side, ${persona === 0 ? 'rgba(157,180,255,0.22)' : 'rgba(255,197,138,0.18)'}, transparent)`, filter: 'blur(10px)' }}
+              animate={{ opacity: attivo(persona) ? 1 : 0.25 }}
+              transition={{ duration: 0.9 }}
+            />
+          ))}
+
+          {/* il filo tra telefoni e server */}
           <div
             className="absolute"
             style={
               verticale
-                ? { left: W / 2, top: tel.h + 44, width: 1, height: seg * 2 + serverH - 52, background: BRAND.linea }
+                ? { left: W / 2, top: 72, width: 1, height: 22, background: BRAND.linea }
                 : { top: assi.fisso, left: tel.w + 16, right: tel.w + 16, height: 1, background: BRAND.linea }
             }
           />
@@ -496,34 +568,62 @@ function MessageJourney() {
             <motion.div
               aria-hidden="true"
               className="absolute"
-              style={{ top: assi.fisso - 1, left: tel.w + 16, right: tel.w + 16, height: 3, backgroundImage: 'linear-gradient(90deg, transparent 0, rgba(157,180,255,0.35) 6px, transparent 14px)', backgroundSize: '140px 3px', backgroundRepeat: 'repeat-x', opacity: 0.5, filter: 'blur(0.5px)' }}
+              style={{ top: assi.fisso - 1, left: tel.w + 16, right: tel.w + 16, height: 3, backgroundImage: 'linear-gradient(90deg, transparent 0, rgba(157,180,255,0.4) 6px, transparent 14px)', backgroundSize: '140px 3px', backgroundRepeat: 'repeat-x', opacity: 0.55, filter: 'blur(0.5px)' }}
               animate={{ backgroundPositionX: ['0px', '140px'] }}
               transition={{ duration: 3.2, repeat: Infinity, ease: 'linear' }}
             />
           )}
-          {!reduce && (
+          {!reduce && !verticale && (
             <motion.div
               className="absolute"
               initial={false}
-              animate={verticale ? { top: luce.da, height: luce.a - luce.da, opacity: pacchetto ? 0.9 : 0 } : { left: luce.da, width: luce.a - luce.da, opacity: pacchetto ? 0.9 : 0 }}
+              animate={{ left: luce.da, width: luce.a - luce.da, opacity: pacchetto ? 1 : 0 }}
               transition={{ duration: inMovimento ? durata : 0.5, ease: [0.87, 0, 0.13, 1] }}
-              style={
-                verticale
-                  ? { left: W / 2, width: 1, background: `linear-gradient(${daA ? 180 : 0}deg, transparent, ${BRAND.ghiaccio})` }
-                  : { top: assi.fisso, height: 1, background: `linear-gradient(${daA ? 90 : 270}deg, transparent, ${BRAND.ghiaccio})` }
-              }
+              style={{ top: assi.fisso - 1, height: 2, background: `linear-gradient(${daA ? 90 : 270}deg, transparent, ${BRAND.ghiaccio} 70%, ${BRAND.luce})`, boxShadow: `0 0 14px ${BRAND.ghiaccio}` }}
             />
           )}
 
-          <div className="absolute" style={verticale ? { left: (W - tel.w) / 2, top: 0 } : { left: 0, top: assi.fisso - tel.h / 2 }}>
-            <Telefono persona={0} larghezza={tel.w} altezza={tel.h} viaggio={viaggio} conversazione={conversazione} t={t} inclinazione={verticale ? 0 : 9} />
-          </div>
-          <div className="absolute" style={verticale ? { left: (W - tel.w) / 2, top: tel.h + seg * 2 + serverH } : { right: 0, top: assi.fisso - tel.h / 2 }}>
-            <Telefono persona={1} larghezza={tel.w} altezza={tel.h} viaggio={viaggio} conversazione={conversazione} t={t} inclinazione={verticale ? 0 : -9} />
-          </div>
-          <div className="absolute -translate-x-1/2" style={verticale ? { left: W / 2, top: tel.h + seg } : { left: W / 2, top: assi.fisso - 66 }}>
-            <ServerPalacan attivo={passo.key === 'server'} t={t} />
-          </div>
+          {verticale ? (
+            <>
+              <div className="absolute -translate-x-1/2" style={{ left: W / 2, top: 0, width: 188, height: 72 }}>
+                <div style={{ transform: 'scale(0.5)', transformOrigin: '50% 0%' }}>
+                  <ServerPalacan attivo={passo.key === 'server'} t={t} />
+                </div>
+              </div>
+              <div className="absolute" style={{ left: (W - tel.w) / 2, top: 72 + 22, width: tel.w, height: tel.h, perspective: 1800 }}>
+                {/* i due telefoni ruotano insieme, uno esce e l'altro entra: nessun momento vuoto */}
+                <AnimatePresence initial={false}>
+                  <motion.div
+                    key={personaVista}
+                    className="absolute inset-0"
+                    style={{ transformStyle: 'preserve-3d', backfaceVisibility: 'hidden' }}
+                    initial={reduce ? false : { rotateY: 90, opacity: 0 }}
+                    animate={{ rotateY: 0, opacity: 1 }}
+                    exit={reduce ? undefined : { rotateY: -90, opacity: 0 }}
+                    transition={{ duration: 0.7, ease: [0.65, 0, 0.35, 1] }}
+                  >
+                    <Telefono persona={personaVista} larghezza={tel.w} altezza={tel.h} viaggio={viaggio} conversazione={conversazione} t={t} />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="absolute" style={{ left: 0, top: assi.fisso - tel.h / 2 }}>
+                <Telefono persona={0} larghezza={tel.w} altezza={tel.h} viaggio={viaggio} conversazione={conversazione} t={t} inclinazione={9} />
+              </div>
+              <div className="absolute" style={{ right: 0, top: assi.fisso - tel.h / 2 }}>
+                <Telefono persona={1} larghezza={tel.w} altezza={tel.h} viaggio={viaggio} conversazione={conversazione} t={t} inclinazione={-9} />
+              </div>
+              <div className="absolute -translate-x-1/2" style={{ left: W / 2, top: assi.fisso - 66 }}>
+                <ServerPalacan attivo={passo.key === 'server'} t={t} />
+              </div>
+            </>
+          )}
+
+          <AnimatePresence>
+            {onda && <Onda key={onda.chiave} x={onda.x} y={onda.y} colore={onda.colore} />}
+          </AnimatePresence>
 
           <AnimatePresence>
             {pacchetto && (
@@ -532,7 +632,7 @@ function MessageJourney() {
                 className="pointer-events-none absolute left-0 top-0 z-20"
                 style={{ translateX: '-50%', translateY: '-50%' }}
                 initial={{ ...xy(partenza), opacity: 0, scale: 0.4, filter: 'blur(6px)' }}
-                animate={{ ...xy(posizione), opacity: 1, scale: passo.key === 'server' ? 1.15 : 1, filter: 'blur(0px)' }}
+                animate={{ ...xy(posizione), opacity: 1, scale: passo.key === 'server' ? 1.2 : 1, filter: 'blur(0px)' }}
                 exit={{ opacity: 0, scale: 0.4, filter: 'blur(6px)', transition: { duration: 0.35 } }}
                 transition={{
                   x: { duration: inMovimento ? durata : 0.01, ease: [0.87, 0, 0.13, 1] },
@@ -546,7 +646,7 @@ function MessageJourney() {
           </AnimatePresence>
         </div>
 
-        <ol className="mx-auto mt-24 hidden max-w-4xl grid-cols-5 gap-4 md:grid">
+        <ol className="mx-auto mt-14 hidden max-w-4xl grid-cols-5 gap-4 md:grid">
           {t.steps.map((label, i) => (
             <li key={label} className="flex flex-col gap-3">
               <span className="h-px w-full" style={{ background: i === rail ? SPETTRO : i < rail ? 'rgba(243,241,236,0.45)' : BRAND.linea, transition: 'background 0.4s' }} />
@@ -554,9 +654,9 @@ function MessageJourney() {
             </li>
           ))}
         </ol>
-        <p className="mt-16 text-center text-sm md:hidden" style={{ color: BRAND.luce }} aria-hidden="true">{rail + 1}. {t.steps[rail]}</p>
+        <p className="mt-2 text-center text-sm md:hidden" style={{ color: BRAND.luce }} aria-hidden="true">{rail + 1}. {t.steps[rail]}</p>
         <p className="sr-only" aria-live="polite">{t.names[msg.da]}: {t.steps[rail]}</p>
-        <p className="mx-auto mt-8 max-w-md text-center text-[13px] leading-6" style={{ color: 'rgba(141,143,160,0.8)' }}>{t.foot}</p>
+        <p className="mx-auto mt-6 max-w-md text-center text-[13px] leading-6" style={{ color: 'rgba(141,143,160,0.8)' }}>{t.foot}</p>
       </div>
     </section>
   );
@@ -569,7 +669,7 @@ function MessageJourney() {
 function evidenziaSintassi(riga) {
   const parti = [];
   let ultimo = 0;
-  const pattern = /(\/\/.*$)|('.*?'|".*?")|(\b\w+(?=\())|(\b(?:const|await|async|function|if|throw|new|return)\b)/g;
+  const pattern = /(\/\/.*$)|('.*?'|".*?"|`.*?`)|(\b\w+(?=\())|(\b(?:const|await|async|function|if|throw|new|return)\b)/g;
   let m;
   while ((m = pattern.exec(riga)) !== null) {
     if (m.index > ultimo) parti.push({ testo: riga.slice(ultimo, m.index), tipo: 'normale' });
@@ -591,38 +691,44 @@ const COLORI_SINTASSI = {
   commento: 'rgba(141,143,160,0.75)',
 };
 
+// [palacan-dic17] righe VERE del codice pubblico (repository palacan-client), con il numero di riga vero e il
+// collegamento a GitHub. tests/codiceVero.test.js controlla che ogni riga sia identica a quella del file: se il file
+// cambia, il test lo segnala. Si mostra cosa fa l'app (cifratura sul dispositivo, busta post-quantum, doppia firma,
+// backup), niente dettagli interni del server.
 const CODICE = {
   MESSAGING: {
-    file: 'messageService.js',
+    file: 'frontend/my-react-app/vite-project/src/olmService.js',
     righe: [
-      'const session = olmAccount.createOutboundSession(identityKey, oneTimeKey);',
-      'const ciphertext = session.encrypt(JSON.stringify(message));',
-      'await sendToServer({ room_id, ciphertext, sender: username });',
-      'const plaintext = session.decrypt(receivedCiphertext);',
+      [3035, "const conOra = aggiungiOra(aggiungiAttestato(payload, outboundGroupSession));"],
+      [3036, "const plainText = aggiungiPadding(typeof conOra === 'string' ? conOra : JSON.stringify(conOra));"],
+      [3037, "return outboundGroupSession.encrypt(plainText);"],
+      [3045, "const decrypted = inboundGroupSession.decrypt(cipherText);"],
     ],
   },
-  IDENTITY: {
-    file: 'identityService.js',
+  POSTQUANTUM: {
+    file: 'frontend/my-react-app/vite-project/src/utils/bustePq.js',
     righe: [
-      'const fingerprint = await getIdentityKeyFingerprint(peerIdentityKey);',
-      'if (fingerprint !== previousFingerprint) flagIdentityChange();',
-      'const safetyNumber = await computeSafetyNumber(myKey, peerKey);',
+      [149, "throw new Error(`PQ: nessuna chiave post-quantum per il dispositivo di ${destinatario}: la chiave di stanza non parte senza busta`);"],
+      [155, "if (ed && !verificaFirma(ed, messaggioFirmato, voce.firma)) {"],
+      [165, "if (!pubblica || !verificaIbrida({ contesto: CONTESTO_PRECHIAVE, ed, pubblica, messaggio, fe: fi.fe, fq: fi.fq })) {"],
+      [169, "const busta = Olm.pq_sigilla(voce.chiave, contestoBusta(io, curvaMia, destinatario, curvaDest), payload);"],
     ],
   },
-  DEVICES: {
-    file: 'deviceService.js',
+  SIGNATURE: {
+    file: 'frontend/my-react-app/vite-project/src/utils/firmaPq.js',
     righe: [
-      'const deviceId = await getOrCreateDeviceId();',
-      'await uploadIdentityKey(deviceId, publicIdentityKey);',
-      'await revokeDevice(deviceId); // session ended immediately',
+      [155, "const fe = firmaEd(Olm.pqfirma_testo_ibrido(contesto, mia.ed, mia.pubblica, messaggio));"],
+      [156, "const fq = Olm.pqfirma_firma(mia.seme, contesto, mia.ed, messaggio);"],
+      [163, "return Olm.pqfirma_verifica_ibrida(t(contesto), t(ed), t(pubblica), String(messaggio ?? ''), t(fe), t(fq)) === true;"],
     ],
   },
   SECURITY: {
-    file: 'backupService.js',
+    file: 'frontend/my-react-app/vite-project/src/olmService.js',
     righe: [
-      'const key = await deriveKeyArgon2id(passphrase, salt);',
-      'const encrypted = await aesGcmEncrypt(backupData, key);',
-      "if (!authorized) throw new Error('Access denied');",
+      [3098, "const ARGON2_TIME_COST = 3;"],
+      [3099, "const ARGON2_MEMORY_COST_KIB = 65536;"],
+      [3126, "const derivedHex = await argon2id({"],
+      [3140, "return crypto.subtle.importKey("],
     ],
   },
 };
@@ -640,7 +746,7 @@ function CodeExplainer() {
 
   return (
     <div className="mx-auto w-full max-w-3xl" style={{ fontFamily: FONT }}>
-      <div className="mb-5 flex flex-wrap items-center justify-center gap-1.5 rounded-full p-1" role="tablist" style={{ boxShadow: `inset 0 0 0 1px ${BRAND.linea}`, width: 'fit-content', marginLeft: 'auto', marginRight: 'auto' }}>
+      <div className="mb-5 flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-full p-1 sm:gap-1.5" role="tablist" style={{ boxShadow: `inset 0 0 0 1px ${BRAND.linea}`, width: 'fit-content', marginLeft: 'auto', marginRight: 'auto' }}>
         {Object.keys(CODICE).map((k) => {
           const attiva = scheda === k;
           return (
@@ -650,7 +756,7 @@ function CodeExplainer() {
               role="tab"
               aria-selected={attiva}
               onClick={() => setScheda(k)}
-              className="relative rounded-full px-4 py-2 text-[13px] outline-none focus-visible:ring-1"
+              className="relative shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-[12.5px] outline-none focus-visible:ring-1 sm:px-4 sm:text-[13px]"
               style={{ color: attiva ? BRAND.abisso : BRAND.nebbia, '--tw-ring-color': BRAND.luce }}
             >
               {attiva && <motion.span layoutId="codice-scheda" className="absolute inset-0 rounded-full" style={{ background: BRAND.luce }} transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
@@ -661,24 +767,32 @@ function CodeExplainer() {
       </div>
 
       <div className="overflow-hidden" style={{ borderRadius: 22, background: BRAND.grafite, boxShadow: `inset 0 0 0 1px ${BRAND.linea}, 0 40px 100px rgba(0,0,0,0.45)` }}>
-        <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: `1px solid ${BRAND.linea}` }}>
-          <span className="text-xs" style={{ fontFamily: FONT_MONO, color: BRAND.nebbia }}>{dati.file}</span>
-          <span style={{ width: 28, height: 2, borderRadius: 2, background: SPETTRO, opacity: 0.8 }} />
+        <div className="flex items-center justify-between gap-3 px-5 py-3" style={{ borderBottom: `1px solid ${BRAND.linea}` }}>
+          <span className="min-w-0 truncate text-xs" style={{ fontFamily: FONT_MONO, color: BRAND.nebbia }}>{dati.file.split('vite-project/').pop()}</span>
+          <a
+            href={`${suGitHub(dati.file)}#L${dati.righe[0][0]}-L${dati.righe[dati.righe.length - 1][0]}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12px] outline-none focus-visible:ring-1"
+            style={{ color: BRAND.luce, boxShadow: `inset 0 0 0 1px ${BRAND.lineaForte}`, '--tw-ring-color': BRAND.luce }}
+          >
+            {t.open}<span aria-hidden="true">↗</span>
+          </a>
         </div>
         <div className="p-4 text-[12.5px] leading-loose" style={{ fontFamily: FONT_MONO }}>
           <AnimatePresence mode="wait">
             <motion.div key={scheda}>
-              {dati.righe.map((codice, i) => (
-                <div key={i} onMouseEnter={() => setRiga(i)} onFocus={() => setRiga(i)} tabIndex={0} className="outline-none">
+              {dati.righe.map(([numero, codice], i) => (
+                <div key={numero} onMouseEnter={() => setRiga(i)} onFocus={() => setRiga(i)} onClick={() => setRiga(i)} tabIndex={0} className="outline-none">
                   <motion.div
                     className="cursor-default whitespace-pre-wrap rounded-lg px-3 py-1.5"
                     initial={reduce ? false : { opacity: 0, filter: 'blur(6px)', letterSpacing: '0.25em' }}
                     animate={{ opacity: riga === i ? 1 : 0.5, filter: 'blur(0px)', letterSpacing: '0em' }}
                     exit={{ opacity: 0, filter: 'blur(6px)' }}
                     transition={{ duration: 0.7, delay: reduce ? 0 : i * 0.07, ease: [0.16, 1, 0.3, 1] }}
-                    style={{ background: riga === i ? 'rgba(157,180,255,0.06)' : 'transparent', transition: 'background 0.2s' }}
+                    style={{ background: riga === i ? 'rgba(157,180,255,0.06)' : 'transparent', transition: 'background 0.2s', overflowWrap: 'anywhere' }}
                   >
-                    <span style={{ color: 'rgba(141,143,160,0.5)' }}>{String(i + 1).padStart(2, '0')}  </span>
+                    <span style={{ color: 'rgba(141,143,160,0.5)' }}>{numero}  </span>
                     {evidenziaSintassi(codice).map((p, j) => (
                       <span key={j} style={{ color: COLORI_SINTASSI[p.tipo] }}>{p.testo}</span>
                     ))}
@@ -704,6 +818,7 @@ function CodeExplainer() {
 }
 
 export {
+  CODICE,  // [palacan-dic17] per tests/codiceVero.test.js
   useLenisScroll,
   useScrollDrivenReveals,
   ReactiveCursor,

@@ -1,280 +1,142 @@
-// frontend/src/public/EcosistemaPage.jsx
+// frontend/src/public/EcosistemaPage.jsx  [palacan-dic9]
+//
+// "Ecosistema": cosa si fa su Palacan, per sé e per un'azienda. Rifatta a scene (Scene.jsx), in 5 lingue
+// (testiScene.js). Testi allineati all'app di oggi: niente notifiche salvate sul server per gli account personali,
+// gruppi personali creati dall'app (senza password e senza membri sul server), password delle stanze solo in azienda,
+// registro amministrativo senza orari, l'amministratore vede chi scrive ma non cosa.
 import React from 'react';
-import {
-  UserPlus,
-  MessageSquare,
-  Users,
-  Building2,
-  Layers,
-  ShieldCheck,
-  LayoutDashboard,
-} from 'lucide-react';
-import PublicLayout, { FeatureSection, SectionDivider } from './PublicLayout';
+import { Heart, Mic, Video, PhoneOff } from 'lucide-react';
+import PublicLayout from './PublicLayout';
+import { BRAND, SPETTRO } from '../components/palacanBrand';
+import { useTestiScene } from './testiScene';
+import { Scena, Chiusura, Pillola, Riquadro, Etichetta, MONO, SUPERFICIE } from './Scene';
+
+function DisegnoNome({ s }) {
+  return (
+    <Riquadro style={{ background: `linear-gradient(180deg, ${SUPERFICIE}, #0B0C13)`, boxShadow: `inset 0 0 0 1px ${BRAND.linea}, 0 40px 120px -40px rgba(157,180,255,0.25)` }}>
+      <Etichetta style={{ marginBottom: 10 }}>{s.label}</Etichetta>
+      <p style={{ margin: 0, padding: '16px 18px', borderRadius: 16, background: 'rgba(243,241,236,0.04)', boxShadow: 'inset 0 0 0 1px rgba(157,180,255,0.35)', fontSize: 22, fontWeight: 400 }}>
+        {s.example}<span aria-hidden="true" style={{ color: BRAND.ghiaccio }}>|</span>
+      </p>
+      <p style={{ margin: '22px 0 0', display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13, color: BRAND.nebbia }}>
+        {s.crossed.map((x) => <s key={x}>{x}</s>)}
+      </p>
+    </Riquadro>
+  );
+}
+
+function DisegnoChat({ s }) {
+  const bolla = { margin: 0, maxWidth: '78%', padding: '12px 16px', fontSize: 15, lineHeight: 1.5 };
+  return (
+    <div style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <p style={{ ...bolla, alignSelf: 'flex-start', borderRadius: '20px 20px 20px 6px', background: '#171924' }}>{s.bubbles[0]}</p>
+      <p style={{ ...bolla, alignSelf: 'flex-end', borderRadius: '20px 20px 6px 20px', background: BRAND.luce, color: BRAND.abisso, fontWeight: 400 }}>{s.bubbles[1]}</p>
+      <p style={{ margin: '-4px 6px 0 0', alignSelf: 'flex-end', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, background: '#171924', fontSize: 13 }}>
+        <Heart size={13} fill={BRAND.ambra} color={BRAND.ambra} aria-hidden="true" />2
+      </p>
+      <p style={{ ...MONO, margin: '8px 0 0', alignSelf: 'center', padding: '6px 12px', borderRadius: 999, background: 'rgba(255,197,138,0.1)', color: BRAND.ambra, fontSize: 12 }}>{s.timer}</p>
+    </div>
+  );
+}
+
+function DisegnoChiamata({ s }) {
+  const tasto = { width: 52, height: 52, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+  return (
+    <div style={{ width: '100%', maxWidth: 300, padding: '36px 28px', borderRadius: 36, textAlign: 'center', background: 'radial-gradient(circle at 50% 30%, rgba(157,180,255,0.16), #0B0C13 70%)', boxShadow: `inset 0 0 0 1px ${BRAND.linea}` }}>
+      <div aria-hidden="true" style={{ width: 88, height: 88, margin: '0 auto 18px', borderRadius: '50%', background: `linear-gradient(135deg, ${BRAND.ghiaccio}, ${BRAND.ambra})`, opacity: 0.85 }} />
+      <p style={{ margin: 0, fontSize: 22, fontWeight: 400 }}>{s.who}</p>
+      <p style={{ ...MONO, margin: '6px 0 26px', fontSize: 13, color: BRAND.nebbia }}>{s.status}</p>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 14 }}>
+        <span role="img" aria-label={s.mute} style={{ ...tasto, background: 'rgba(243,241,236,0.08)' }}><Mic size={20} strokeWidth={1.6} aria-hidden="true" /></span>
+        <span role="img" aria-label={s.video} style={{ ...tasto, background: 'rgba(243,241,236,0.08)' }}><Video size={20} strokeWidth={1.6} aria-hidden="true" /></span>
+        <span role="img" aria-label={s.end} style={{ ...tasto, background: '#C8504A' }}><PhoneOff size={20} strokeWidth={1.6} aria-hidden="true" /></span>
+      </div>
+    </div>
+  );
+}
+
+const NUMERO_DI_ESEMPIO = ['37104', '88251', '04917', '62380', '19455', '73026', '51842', '90613'];
+
+function DisegnoNumero({ s }) {
+  return (
+    <Riquadro>
+      <Etichetta style={{ marginBottom: 16 }}>{s.label}</Etichetta>
+      <p style={{ ...MONO, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 8px', fontSize: 'clamp(16px, 1.6vw, 20px)' }}>
+        {NUMERO_DI_ESEMPIO.map((n) => <span key={n}>{n}</span>)}
+      </p>
+      <p style={{ margin: '22px 0 0', display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: BRAND.ghiaccio }}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 8, background: BRAND.ghiaccio }} />{s.ok}
+      </p>
+    </Riquadro>
+  );
+}
+
+function DisegnoServer({ s }) {
+  const valori = ['7f3a·c91e·…', '—', '—', '—', s.encrypted];
+  return (
+    <Riquadro style={{ ...MONO, fontSize: 14, lineHeight: 2.1 }}>
+      {s.rows.map((r, i) => (
+        <p key={r} style={{ margin: 0, display: 'flex', justifyContent: 'space-between', gap: 16 }}>
+          <span style={{ color: BRAND.nebbia }}>{r}</span>
+          <span style={{ color: i === 0 ? BRAND.luce : i === valori.length - 1 ? BRAND.ambra : '#5B5D6E' }}>{valori[i]}</span>
+        </p>
+      ))}
+    </Riquadro>
+  );
+}
+
+function DisegnoAzienda({ s }) {
+  return (
+    <Riquadro style={{ padding: 0, maxWidth: 440, overflow: 'hidden' }}>
+      <Etichetta style={{ padding: '16px 22px', borderBottom: `1px solid ${BRAND.linea}` }}>{s.panel}</Etichetta>
+      <div style={{ padding: '8px 22px 18px', fontSize: 15 }}>
+        {s.people.map((p, i) => (
+          <p key={i} style={{ margin: 0, padding: '12px 0', display: 'flex', justifyContent: 'space-between', gap: 16, borderBottom: i < s.people.length - 1 ? '1px solid rgba(243,241,236,0.06)' : 'none' }}>
+            <span>{p}</span>
+            <span role="img" aria-label={s.hidden} style={{ ...MONO, color: '#5B5D6E' }}>{['•••••• ••• ••••', '•••• •••••••', '••••••• •• •••'][i % 3]}</span>
+          </p>
+        ))}
+      </div>
+    </Riquadro>
+  );
+}
 
 export default function EcosistemaPage() {
+  const t = useTestiScene();
+  const e = t.ecosystem;
   return (
-    <PublicLayout>
-      <h1>Scopri come funziona Palacan.<br />Dalla comunicazione personale alla collaborazione aziendale.</h1>
-      <p>
-        Un'esperienza progettata per accompagnarti fin dal primo
-        utilizzo, rendendo ogni passaggio semplice, naturale e
-        immediato.
-      </p>
+    <PublicLayout ampia>
+      <h1>
+        {e.title}
+        <br />
+        <span style={{ background: SPETTRO, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>{e.glow}</span>
+      </h1>
+      <p>{e.intro}</p>
+      <div className="not-prose" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, margin: '36px 0 72px' }}>
+        <Pillola href="#per-te" primario>{e.forYou}</Pillola>
+        <Pillola href="#per-azienda">{e.forCompany}</Pillola>
+      </div>
 
-      <hr className="not-prose my-10 border-[#E4E4E7]" />
+      <Scena id="per-te" titolo={e.name.title} grigio={e.name.dim} testo={e.name.text}><DisegnoNome s={e.name} /></Scena>
+      <Scena inversa titolo={e.chats.title} grigio={e.chats.dim} testo={e.chats.text}><DisegnoChat s={e.chats} /></Scena>
+      <Scena titolo={e.calls.title} grigio={e.calls.dim} testo={e.calls.text}><DisegnoChiamata s={e.calls} /></Scena>
+      <Scena inversa titolo={e.verify.title} grigio={e.verify.dim} testo={e.verify.text}><DisegnoNumero s={e.verify} /></Scena>
+      <Scena titolo={e.server.title} grigio={e.server.dim} testo={e.server.text}><DisegnoServer s={e.server} /></Scena>
+      <Scena
+        id="per-azienda"
+        inversa
+        sopra={e.company.eyebrow}
+        titolo={e.company.title}
+        grigio={e.company.dim}
+        testo={[e.company.text, e.company.admin]}
+        sotto={<p style={{ margin: '16px 0 0', maxWidth: 460, fontSize: 14, lineHeight: 1.6, color: BRAND.nebbia }}>{e.company.tip}</p>}
+      >
+        <DisegnoAzienda s={e.company} />
+      </Scena>
 
-      <SectionDivider
-        eyebrow="Account personale"
-        title="Uso individuale"
-        description="Le funzionalità pensate per chi utilizza Palacan in autonomia, senza far parte di un'organizzazione."
-        accent="terracotta"
-      />
-
-      <FeatureSection icon={UserPlus} title="Il tuo account" noTopBorder>
-        <p>
-          <strong>Come ci si iscrive.</strong> Ti servono solo due cose: un
-          nome utente e una password che scegli tu. Niente email, niente
-          numero di telefono, niente documenti. Non c'è nulla, nel tuo
-          account, che ti colleghi a un'identità verificabile dall'esterno.
-        </p>
-        <p>
-          <strong>Se dimentichi la password.</strong> Non essendoci
-          un'email collegata al tuo account, non esiste il classico "ti
-          mandiamo un'email per reimpostarla". Il sistema di Palacan
-          funziona diversamente, ed è pensato per restare nelle tue sole
-          mani: in qualsiasi momento (basta confermare la password che usi
-          in quel momento) puoi generare un codice di recupero personale,
-          un codice del tipo XXXX-XXXX-XXXX-XXXX. Questo codice ti viene
-          mostrato una sola volta: è come la combinazione di una cassaforte
-          che vedi scritta un'unica volta e poi devi ricordarti dove
-          l'hai messa. Salvalo subito in un posto sicuro (ad esempio
-          scritto su carta, o in un gestore di password). Se in futuro
-          dimentichi la password, userai questo codice per impostarne una
-          nuova. Attenzione: generare un nuovo codice rende automaticamente
-          inutilizzabile quello vecchio — ne hai sempre e solo uno attivo.
-          E quando lo usi per cambiare password, per sicurezza vengono
-          chiuse automaticamente tutte le sessioni aperte sul tuo account
-          (su tutti i dispositivi), così se qualcun altro aveva avuto
-          accesso viene escluso.
-        </p>
-        <p>
-          <strong>Backup delle tue chiavi.</strong> Le "chiavi" sono ciò
-          che rende possibile leggere le tue conversazioni cifrate — sono
-          generate direttamente sul tuo dispositivo. Puoi farne una copia
-          di sicurezza (un backup): prima di essere inviata ai server di
-          Palacan, questa copia viene a sua volta cifrata sul tuo
-          dispositivo, quindi anche qui il server riceve e conserva solo
-          qualcosa che non può leggere. Puoi caricare, scaricare o
-          eliminare questo backup quando vuoi, dalle impostazioni del tuo
-          account.
-        </p>
-      </FeatureSection>
-
-      <FeatureSection icon={MessageSquare} title="Conversazioni" accent="blue">
-        <p>
-          <strong>Come funzionano i messaggi.</strong> Quando scrivi un
-          messaggio, il tuo telefono o computer lo cifra prima ancora di
-          inviarlo: esce dal tuo dispositivo già "chiuso a chiave". Il
-          server di Palacan lo riceve così, cifrato, e lo consegna al
-          destinatario senza mai poterlo aprire e leggere — nemmeno noi che
-          gestiamo il servizio possiamo farlo. Se la persona a cui scrivi è
-          online, il messaggio le arriva all'istante; se è offline, resta
-          in attesa e le viene consegnato non appena si riconnette. Ogni
-          conversazione conserva i messaggi più recenti, sempre in questa
-          forma cifrata.
-        </p>
-        <p>
-          <strong>Chat con un contatto.</strong> Non devi creare
-          manualmente una stanza per parlare con qualcuno: la prima volta
-          che scrivi a un tuo contatto, Palacan apre automaticamente la
-          vostra conversazione privata.
-        </p>
-        <p>
-          <strong>Aggiungere contatti.</strong> Puoi cercare una persona
-          per il suo nome utente e mandarle una richiesta di contatto; lei
-          potrà accettarla o rifiutarla. Curiosità: se capita che voi due
-          vi mandiate la richiesta a vicenda, quasi nello stesso momento,
-          Palacan se ne accorge e vi collega direttamente come contatti,
-          senza farvi accettare nulla due volte. Ogni richiesta — arrivata,
-          accettata o rifiutata — genera una notifica.
-        </p>
-        <p>
-          <strong>Notifiche.</strong> Ogni evento che ti riguarda — una
-          richiesta di contatto, un invito — genera una notifica che resta
-          salvata: la trovi anche se in quel momento non eri connesso. Puoi
-          anche attivare le notifiche push sul tuo dispositivo, per essere
-          avvisato pure ad app chiusa.
-        </p>
-      </FeatureSection>
-
-      <FeatureSection icon={Users} title="Stanze di gruppo" accent="rose">
-        <p>
-          <strong>Creare una stanza.</strong> Chiunque può crearne una in
-          qualsiasi momento: le dai un nome e, se vuoi una protezione in
-          più, anche una password tutta sua (almeno 4 caratteri), diversa
-          dalla password del tuo account personale.
-        </p>
-        <p>
-          <strong>Entrare in una stanza.</strong> Se la stanza ha una
-          password, te la chiede al momento di entrare. Se non ce l'ha,
-          entri subito.
-        </p>
-        <p>
-          <strong>Invitare qualcuno in una stanza.</strong> Due modi, a
-          seconda di cosa ti serve: un invito diretto, cercando la persona
-          per nome utente — lei dovrà accettarlo o rifiutarlo; oppure un
-          link di invito, da condividere ovunque (anche fuori da Palacan,
-          ad esempio per email o su un altro canale), protetto
-          opzionalmente da una password. Chiunque apra il link ed effettui
-          l'accesso entra direttamente nella stanza.
-        </p>
-        <p>
-          <strong>Uscire da una stanza.</strong> Puoi farlo in qualsiasi
-          momento, senza dover chiedere il permesso a nessuno.
-        </p>
-        <p>
-          <strong>Cancellare un messaggio.</strong> Puoi eliminare solo i
-          messaggi che hai scritto tu.
-        </p>
-      </FeatureSection>
-
-            <SectionDivider
-        eyebrow="Workspace aziendale"
-        title="Uso aziendale"
-        description="Le funzionalità aggiuntive che un'organizzazione ottiene attivando un workspace dedicato."
-        accent="blue"
-      />
-
-      <FeatureSection icon={Building2} title="Attivazione e accesso aziendale" accent="sage" noTopBorder>
-        <p>
-          <strong>Come nasce un'azienda su Palacan.</strong> Attivare un
-          workspace aziendale richiede un unico modulo, compilato una sola
-          volta: il token di licenza che vi è stato assegnato, il nome
-          dell'azienda, e le credenziali (nome utente e password) del primo
-          amministratore. Da quel momento il workspace esiste, ed è
-          l'amministratore a occuparsi di tutto il resto — non serve nessun
-          altro passaggio di attivazione.
-        </p>
-        <p>
-          <strong>Login aziendale.</strong> A differenza dell'account Free,
-          per accedere al workspace aziendale serve anche il nome
-          dell'azienda oltre a nome utente e password — un livello in più
-          che assicura che si stia entrando nel workspace corretto. Se la
-          licenza dell'azienda risultasse scaduta o revocata, l'accesso
-          viene bloccato automaticamente.
-        </p>
-        <p>
-          <strong>Creazione dei dipendenti.</strong> È l'amministratore a
-          creare l'account di ogni dipendente dal proprio pannello: sceglie
-          lui username e una password provvisoria — anche qui nessuna email
-          richiesta. Al primo accesso, il dipendente viene guidato
-          attraverso una schermata dedicata dove è obbligato a scegliere
-          una nuova password personale, che solo lui conoscerà: la
-          password provvisoria dell'amministratore smette di funzionare da
-          quel momento. L'amministratore può anche assegnare il dipendente,
-          già in fase di creazione, a una o più stanze o reparti esistenti.
-        </p>
-      </FeatureSection>
-
-      <FeatureSection icon={Layers} title="Organizzazione interna" accent="bronze">
-        <p>
-          <strong>Reparti.</strong> Oltre alle normali stanze di
-          conversazione, un amministratore (o un owner) può creare reparti:
-          stanze pensate per restare stabili nel tempo, dedicate
-          all'organizzazione interna dell'azienda (ad esempio un reparto
-          "Vendite" o "Sviluppo"). L'amministratore può aggiungere un
-          dipendente a un reparto, rimuoverlo, o spostarlo da un reparto a
-          un altro, in qualsiasi momento.
-        </p>
-        <p>
-          <strong>Chat dirette tra colleghi.</strong> Scrivendo per la
-          prima volta a un collega, Palacan apre — o ritrova, se esiste
-          già — la vostra conversazione privata uno-a-uno: non capita mai
-          di ritrovarsi con due chat duplicate con la stessa persona.
-        </p>
-        <p>
-          <strong>Aggiungere qualcuno a una stanza (due modi).</strong>{' '}
-          Anche in azienda esistono due strade distinte: un membro già
-          dentro la stanza può invitare un collega, che dovrà accettare;
-          oppure, con l'apposita funzione di aggiunta diretta, un collega
-          può essere inserito immediatamente nella stanza senza dover
-          accettare nulla — utile ad esempio per un amministratore che
-          vuole popolare rapidamente una stanza.
-        </p>
-        <p>
-          <strong>Stato delle stanze.</strong> Ogni stanza aziendale può
-          essere impostata su stati diversi (attiva, archiviata, bloccata)
-          dall'amministratore, per riflettere la fase della sua vita — ad
-          esempio archiviare un progetto concluso senza cancellarne la
-          cronologia.
-        </p>
-      </FeatureSection>
-
-      <FeatureSection icon={ShieldCheck} title="Ruoli e sicurezza amministrativa" accent="blue">
-        <p>
-          <strong>Ruoli e permessi su misura.</strong> L'amministratore può
-          creare ruoli personalizzati, ciascuno con l'esatto insieme di
-          permessi che gli serve, scelti da un elenco granulare di funzioni
-          disponibili — nulla di preconfezionato o forzato. Un ruolo può
-          essere valido in una singola stanza oppure sull'intero workspace.
-          I ruoli personalizzati non possono mai sovrascrivere o modificare
-          i tre ruoli di base già previsti dal sistema.
-        </p>
-        <p>
-          <strong>Silenziare un partecipante.</strong> All'interno di una
-          singola stanza, un amministratore può silenziare temporaneamente
-          qualcuno: la persona resta dentro la stanza e può continuare a
-          leggere, ma i suoi messaggi smettono di essere inoltrati agli
-          altri finché non viene ripristinata.
-        </p>
-        <p>
-          <strong>Bloccare e sbloccare un account.</strong> Se necessario,
-          l'amministratore può bloccare un account con effetto immediato:
-          tutte le sue sessioni attive vengono chiuse nello stesso istante,
-          e se la persona è connessa proprio in quel momento viene
-          disconnessa in tempo reale — non deve aspettare che il suo
-          accesso scada naturalmente. Lo sblocco riporta l'account
-          operativo con la stessa immediatezza.
-        </p>
-        <p>
-          <strong>Gestione di sessioni e dispositivi.</strong>
-          L'amministratore può vedere l'elenco di tutte le sessioni attive
-          di un dipendente (cioè da quali dispositivi/accessi è connesso),
-          terminarne una singola oppure tutte insieme, o forzare una nuova
-          autenticazione — utile in caso di dispositivo smarrito o di un
-          accesso sospetto.
-        </p>
-        <p>
-          <strong>Reimpostare la password di un dipendente.</strong> Se un
-          dipendente perde le proprie credenziali, l'amministratore può
-          reimpostargliene una nuova direttamente dal pannello.
-        </p>
-        <p>
-          <strong>Cancellare un messaggio.</strong> Vale la stessa regola
-          del Free — chi ha scritto un messaggio può cancellarlo — con in
-          più la possibilità, per un amministratore, di rimuovere qualunque
-          messaggio nelle stanze che gestisce.
-        </p>
-      </FeatureSection>
-
-      <FeatureSection icon={LayoutDashboard} title="Controllo e visibilità" accent="rose">
-        <p>
-          <strong>Registro di controllo.</strong> Ogni azione
-          amministrativa lascia una traccia consultabile e filtrabile:
-          creazione o modifica di un ruolo, blocco di un account, cambio di
-          stato di una stanza, terminazione di una sessione — sempre con
-          chi l'ha fatta, quando, e su chi. Nulla accade
-          nell'amministrazione del workspace senza restare visibile.
-        </p>
-        <p>
-          <strong>Dashboard.</strong> L'amministratore ha una panoramica
-          sempre aggiornata dell'intera azienda su Palacan: numero totale
-          di stanze, di utenti, di messaggi scambiati, quante persone sono
-          online in questo momento, come sono distribuite le stanze per
-          stato e per tipo, come sono distribuiti gli utenti per ruolo, e
-          le ultime azioni registrate nel log di controllo.
-        </p>
-      </FeatureSection>
+      <Chiusura titolo={e.close.title} testo={e.close.text}>
+        <Pillola to="/" primario>{t.common.start}</Pillola>
+      </Chiusura>
     </PublicLayout>
   );
 }

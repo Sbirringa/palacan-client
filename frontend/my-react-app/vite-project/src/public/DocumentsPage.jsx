@@ -1,14 +1,15 @@
-// frontend/src/public/DocumentsPage.jsx  [palacan-v4b]
+// frontend/src/public/DocumentsPage.jsx  [palacan-v4b] [palacan-dic11]
 //
 // Pagina "Documenti": l'UNICO posto del sito con i PDF da scaricare. Le altre pagine non linkano i PDF uno per uno,
 // rimandano tutte qui (RiquadroDocumentazione). I PDF sono solo in inglese e sono generati dai documenti pubblici
 // su GitHub (docs/*.md, SECURITY.md); l'elenco e' DOCUMENTI in testiPagine.js (tests/v4bDocumenti.test.js).
+// [palacan-dic11] stessa grafica delle pagine a scene: il whitepaper in evidenza, gli altri come righe pulite.
 import React from 'react';
-import { FileText, Download, BookOpen, Network, ShieldCheck, Flag, Info, ArrowUpRight } from 'lucide-react';
+import { Download, ArrowUpRight } from 'lucide-react';
 import PublicLayout from './PublicLayout';
 import { useTestiPagine, DOCUMENTI, DATA_DOCUMENTI, suGitHub } from './testiPagine';
-
-const ICONE = { whitepaper: BookOpen, protocol: FileText, architecture: Network, verification: ShieldCheck, policy: Flag };
+import { Comparsa, Etichetta, MONO, TESTO_TENUE, SUPERFICIE } from './Scene';
+import { BRAND } from '../components/palacanBrand';
 
 function dataLeggibile(locale) {
   const [a, m, g] = DATA_DOCUMENTI.split('-').map(Number);
@@ -19,81 +20,94 @@ function dataLeggibile(locale) {
   }
 }
 
-function Documento({ doc, testo, d, principale = false }) {
-  const Icona = ICONE[doc.key] || FileText;
+const PULSANTE = {
+  display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 20px', borderRadius: 999,
+  fontSize: 14, textDecoration: 'none', whiteSpace: 'nowrap',
+};
+
+function Scarica({ doc, d, primario = false }) {
   return (
-    <div className={`rounded-2xl border bg-white p-6 ${principale ? 'border-[#0F766E]/40 shadow-sm' : 'border-[#E4E4E7]'}`}>
-      <div className="flex items-start gap-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F766E]/10">
-          <Icona size={20} className="text-[#0F766E]" />
-        </span>
-        <div className="min-w-0 flex-1">
-          {principale && (
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#0F766E]">{d.featured}</p>
-          )}
-          <p className="text-base font-semibold text-[#1A1A1A]">{testo.title}</p>
-          <p className="mt-1 text-sm leading-relaxed text-[#4B5563]">{testo.description}</p>
-          <p className="mt-2 text-xs text-[#6B7280]">
-            PDF · {doc.pagine} {d.pages} · {doc.kb} KB · {d.english}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <a
-              href={doc.file}
-              download
-              className="inline-flex items-center gap-2 rounded-full bg-[#0F766E] px-5 py-1.5 text-sm font-semibold text-white hover:bg-[#0B5A54] transition-colors duration-200"
-            >
-              <Download size={15} />
-              {d.download}
-            </a>
-            <span className="text-sm text-[#6B7280]">
-              {d.source}:{' '}
-              {doc.fonti.map((f, i) => (
-                <React.Fragment key={f}>
-                  {i > 0 ? ' · ' : null}
-                  <a
-                    href={suGitHub(f)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-0.5 whitespace-nowrap font-medium text-[#0B5A54] underline decoration-[#0F766E]/30 underline-offset-2 hover:decoration-[#0F766E]"
-                  >
-                    {f.split('/').pop()}
-                    <ArrowUpRight size={12} />
-                  </a>
-                </React.Fragment>
-              ))}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <a
+      href={doc.file}
+      download
+      className="pl-focus"
+      style={{ ...PULSANTE, fontWeight: primario ? 500 : 400, background: primario ? BRAND.luce : 'transparent', color: primario ? BRAND.abisso : BRAND.luce, boxShadow: primario ? 'none' : `inset 0 0 0 1px ${BRAND.lineaForte}` }}
+    >
+      <Download size={15} aria-hidden="true" />{d.download}
+    </a>
   );
+}
+
+function Fonti({ doc, d }) {
+  return (
+    <p style={{ margin: '10px 0 0', fontSize: 13, color: BRAND.nebbia }}>
+      {d.source}:{' '}
+      {doc.fonti.map((f, i) => (
+        <React.Fragment key={f}>
+          {i > 0 ? ' · ' : null}
+          <a href={suGitHub(f)} target="_blank" rel="noopener noreferrer" style={{ color: BRAND.nebbia, whiteSpace: 'nowrap' }}>
+            {f.split('/').pop()}<ArrowUpRight size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px' }} />
+          </a>
+        </React.Fragment>
+      ))}
+    </p>
+  );
+}
+
+function Dettagli({ doc, d }) {
+  return <span style={{ ...MONO, fontSize: 12, color: BRAND.nebbia }}>PDF · {doc.pagine} {d.pages} · {doc.kb} KB · {d.english}</span>;
 }
 
 export default function DocumentsPage() {
   const t = useTestiPagine();
   const d = t.documents;
   const [primo, ...altri] = DOCUMENTI;
+  const testoPrimo = d.items[primo.key];
   return (
-    <PublicLayout>
+    <PublicLayout ampia>
       <h1>{d.title}</h1>
       <p>{d.intro}</p>
-      <p className="text-sm text-[#6B7280]">{`${d.version} ${dataLeggibile(d.locale)}`}</p>
-      <div className="not-prose mt-8 space-y-4">
-        <Documento doc={primo} testo={d.items[primo.key]} d={d} principale />
-        <p className="pt-4 text-sm font-semibold text-[#1A1A1A]">{d.parts}</p>
-        <div className="grid gap-4 md:grid-cols-2">
-          {altri.map((doc) => <Documento key={doc.key} doc={doc} testo={d.items[doc.key]} d={d} />)}
-        </div>
-      </div>
-      <div className="not-prose mt-10 rounded-2xl border border-[#E4E4E7] bg-[#F2F2F3]/40 p-6">
-        <div className="flex items-start gap-3">
-          <Info size={18} className="mt-0.5 shrink-0 text-[#0F766E]" />
-          <div>
-            <p className="text-sm font-semibold text-[#1A1A1A]">{d.originTitle}</p>
-            <p className="mt-1 text-sm leading-relaxed text-[#4B5563]">{d.origin}</p>
+      <p style={{ ...MONO, fontSize: 13, color: BRAND.nebbia }}>{`${d.version} ${dataLeggibile(d.locale)}`}</p>
+
+      <Comparsa className="not-prose" style={{ marginTop: 48 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '28px 48px', padding: 'clamp(28px, 4vw, 48px)', borderRadius: 32, background: `radial-gradient(circle at 85% 20%, rgba(157,180,255,0.16), ${SUPERFICIE} 60%)`, boxShadow: 'inset 0 0 0 1px rgba(157,180,255,0.25)' }}>
+          <div style={{ flex: '1 1 420px', minWidth: 0 }}>
+            <Etichetta colore={BRAND.ghiaccio} style={{ marginBottom: 14 }}>{d.featured}</Etichetta>
+            <h2 style={{ margin: '0 0 12px', fontWeight: 300, fontSize: 'clamp(30px, 3.4vw, 44px)', lineHeight: 1.05, letterSpacing: '-0.035em', color: BRAND.luce }}>{testoPrimo.title}</h2>
+            <p style={{ margin: 0, maxWidth: 560, fontSize: 16, lineHeight: 1.65, fontWeight: 300, color: TESTO_TENUE }}>{testoPrimo.description}</p>
+            <Fonti doc={primo} d={d} />
+          </div>
+          <div style={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 }}>
+            <Scarica doc={primo} d={d} primario />
+            <Dettagli doc={primo} d={d} />
           </div>
         </div>
-      </div>
+      </Comparsa>
+
+      <section className="not-prose" style={{ marginTop: 64 }}>
+        <Etichetta style={{ marginBottom: 8 }}>{d.parts}</Etichetta>
+        {altri.map((doc, i) => {
+          const testo = d.items[doc.key];
+          return (
+            <Comparsa key={doc.key} ritardo={i * 0.05}>
+              <article style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px 32px', padding: '28px 0', borderTop: `1px solid ${BRAND.linea}`, borderBottom: i === altri.length - 1 ? `1px solid ${BRAND.linea}` : 'none' }}>
+                <div style={{ flex: '1 1 420px', minWidth: 0 }}>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 400, letterSpacing: '-0.01em', color: BRAND.luce }}>{testo.title}</h3>
+                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, fontWeight: 300, color: BRAND.nebbia }}>{testo.description}</p>
+                  <Fonti doc={doc} d={d} />
+                </div>
+                <Dettagli doc={doc} d={d} />
+                <Scarica doc={doc} d={d} />
+              </article>
+            </Comparsa>
+          );
+        })}
+      </section>
+
+      <section className="not-prose" style={{ marginTop: 48, maxWidth: 720 }}>
+        <p style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 400, color: BRAND.luce }}>{d.originTitle}</p>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, fontWeight: 300, color: BRAND.nebbia }}>{d.origin}</p>
+      </section>
     </PublicLayout>
   );
 }
