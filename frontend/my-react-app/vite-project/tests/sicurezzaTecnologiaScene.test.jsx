@@ -35,7 +35,9 @@ describe('Sicurezza e Tecnologia a scene', () => {
     for (const sezione of s.sections) expect(screen.getAllByText(sezione.title).length, sezione.key).toBeGreaterThan(0);
     expect(screen.getByText(s.company.title)).toBeInTheDocument();
     for (const voce of s.company.cannot) expect(screen.getByText(voce)).toBeInTheDocument();
-    const github = screen.getAllByRole('link').map((a) => a.getAttribute('href')).filter((h) => h && h.includes('github.com'));
+    // [palacan-dic18] il dominio si controlla leggendo l'indirizzo, non cercando "github.com" nel testo (CodeQL #14)
+    const suGitHub = (h) => { try { return new URL(h).hostname === 'github.com'; } catch { return false; } };
+    const github = screen.getAllByRole('link').map((a) => a.getAttribute('href')).filter((h) => h && suGitHub(h));
     expect(github.some((h) => h.endsWith('/SECURITY.md'))).toBe(true);
     expect(github.some((h) => h.endsWith('/formale/README.md'))).toBe(true);
     expect(screen.getByText(TESTI_SCENE[l].visual.principal)).toBeInTheDocument();
